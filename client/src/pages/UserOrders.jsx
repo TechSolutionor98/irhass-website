@@ -221,7 +221,7 @@ const UserOrders = () => {
             Authorization: `Bearer ${token}`,
           },
         })
-        
+
         setOrders(data.filter(order => order.status !== "Deleted"))
         setLoading(false)
       } catch (error) {
@@ -432,7 +432,7 @@ const UserOrders = () => {
                           <div className="space-y-3 w-full">
                             {nonProtectionItems.map((item, idx) => (
                               <div key={item._id || idx} className="flex items-center gap-4 py-3 border-b border-gray-100 last:border-b-0">
-                                <Link 
+                                <Link
                                   to={getLocalizedPath(`/product/${item.product?.slug || item.product?._id || item.product}`)}
                                   className="w-14 h-14 rounded-lg border border-gray-200 overflow-hidden flex-shrink-0 bg-white hover:scale-105 transition-transform duration-200"
                                 >
@@ -443,7 +443,7 @@ const UserOrders = () => {
                                   />
                                 </Link>
                                 <div className="flex-1 min-w-0">
-                                  <Link 
+                                  <Link
                                     to={getLocalizedPath(`/product/${item.product?.slug || item.product?._id || item.product}`)}
                                     className="font-semibold text-gray-900 hover:text-green-600 hover:underline line-clamp-1 block transition-colors"
                                   >
@@ -454,7 +454,7 @@ const UserOrders = () => {
                               </div>
                             ))}
                           </div>
-                          <button 
+                          <button
                             onClick={() => toggleExpand(order._id)}
                             className="text-xs font-bold text-green-600 hover:text-green-700 mt-2 self-start flex items-center gap-1 hover:underline transition-colors"
                           >
@@ -465,10 +465,10 @@ const UserOrders = () => {
                         <>
                           <div className="flex items-center -space-x-4 overflow-hidden flex-shrink-0">
                             {nonProtectionItems.slice(0, 3).map((item, idx) => (
-                              <Link 
-                                key={item._id || idx} 
+                              <Link
+                                key={item._id || idx}
                                 to={getLocalizedPath(`/product/${item.product?.slug || item.product?._id || item.product}`)}
-                                className="relative z-10 w-16 h-16 rounded-full border-4 border-white bg-white shadow-sm overflow-hidden flex-shrink-0 group-hover:-translate-y-1 transition-transform duration-300 hover:scale-105 hover:z-20" 
+                                className="relative z-10 w-16 h-16 rounded-full border-4 border-white bg-white shadow-sm overflow-hidden flex-shrink-0 group-hover:-translate-y-1 transition-transform duration-300 hover:scale-105 hover:z-20"
                                 style={{ transitionDelay: `${idx * 50}ms` }}
                               >
                                 <img
@@ -481,7 +481,7 @@ const UserOrders = () => {
                           </div>
                           <div className="flex flex-col flex-1">
                             {firstProductItem && (
-                              <Link 
+                              <Link
                                 to={getLocalizedPath(`/product/${firstProductItem.product?.slug || firstProductItem.product?._id || firstProductItem.product}`)}
                                 className="font-semibold text-gray-900 pr-4 hover:text-green-600 hover:underline transition-colors duration-200"
                               >
@@ -489,7 +489,7 @@ const UserOrders = () => {
                               </Link>
                             )}
                             {nonProtectionItems.length > 1 && (
-                              <button 
+                              <button
                                 onClick={() => toggleExpand(order._id)}
                                 className="text-sm text-green-600 font-semibold hover:text-green-700 mt-1.5 self-start text-left hover:underline flex items-center gap-1 transition-colors"
                               >
@@ -500,23 +500,23 @@ const UserOrders = () => {
                         </>
                       )}
                     </div>
-                    
+
                     <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto flex-shrink-0 md:self-center">
-                      <button 
+                      <button
                         onClick={() => handleOrderAgain(order)}
                         className="inline-flex items-center justify-center px-5 py-2.5 bg-green-600 text-white rounded-xl font-medium hover:bg-green-700 transition-all shadow-sm hover:shadow"
                       >
                         <ShoppingBag className="w-4 h-4 mr-2" />
                         Order Again
                       </button>
-                      <button 
-                        onClick={() => openModal(order)} 
+                      <button
+                        onClick={() => openModal(order)}
                         className="inline-flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl font-medium hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
                       >
                         <Eye className="w-4 h-4 mr-2" />
                         View Details
                       </button>
-                      <button 
+                      <button
                         onClick={() => triggerPrint(order)}
                         className="inline-flex items-center justify-center px-5 py-2.5 bg-green-50 text-green-700 border border-green-100 rounded-xl font-medium hover:bg-green-100 transition-all shadow-sm"
                       >
@@ -629,9 +629,8 @@ const UserOrders = () => {
                               <CreditCard className="h-4 w-4 text-gray-400 flex-shrink-0" />
                               <span>{selectedOrder.paymentMethod}</span>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                                  selectedOrder.isPaid ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
-                                }`}
+                                className={`rounded-full px-2 py-0.5 text-xs font-medium ${selectedOrder.isPaid ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
+                                  }`}
                               >
                                 {selectedOrder.isPaid ? "Paid" : "Pending"}
                               </span>
@@ -654,7 +653,7 @@ const UserOrders = () => {
                       {/* Modal Body - Scrollable */}
                       <div className="overflow-y-auto flex-1 p-6">
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                          
+
                           {/* Left Column: Items */}
                           <div className="lg:col-span-2 space-y-6">
                             <div>
@@ -687,8 +686,8 @@ const UserOrders = () => {
                                         )}
                                         {item.selectedColorData?.color && (
                                           <span className="text-gray-500 flex items-center gap-1">
-                                            Color: 
-                                            <span className="w-3 h-3 rounded-full border border-gray-200" style={{backgroundColor: item.selectedColorData.color.toLowerCase()}}></span>
+                                            Color:
+                                            <span className="w-3 h-3 rounded-full border border-gray-200" style={{ backgroundColor: item.selectedColorData.color.toLowerCase() }}></span>
                                             <span className="font-medium text-gray-900">{item.selectedColorData.color}</span>
                                           </span>
                                         )}
@@ -705,7 +704,7 @@ const UserOrders = () => {
                                     </div>
                                   </div>
                                 ))}
-                                
+
                                 {/* Protection Items */}
                                 {selectedOrder.orderItems.some(item => item.isProtection) && (
                                   <div className="bg-green-50/50 p-4 border-t border-green-100">

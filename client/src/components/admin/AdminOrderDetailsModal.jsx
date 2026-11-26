@@ -52,7 +52,7 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
   const [showNotificationModal, setShowNotificationModal] = useState(false)
   const [notificationMessage, setNotificationMessage] = useState("")
   const [notificationOrderId, setNotificationOrderId] = useState(null)
-  
+
   const [fallbackDynamicCharges, setFallbackDynamicCharges] = useState([])
 
   const printComponentRef = useRef(null)
@@ -416,21 +416,20 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                     ))}
                   </select>
                   <span
-                    className={`px-3 py-1 text-sm font-medium rounded-full ${
-                      order.status === "Processing"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : order.status === "Confirmed"
-                          ? "bg-lime-100 text-lime-800"
-                          : order.status === "Shipped"
-                            ? "bg-purple-100 text-purple-800"
-                            : order.status === "Out for Delivery"
-                              ? "bg-indigo-100 text-indigo-800"
-                              : order.status === "Delivered"
-                                ? "bg-green-100 text-green-800"
-                                : order.status === "Cancelled"
-                                  ? "bg-red-100 text-red-800"
-                                  : "bg-gray-100 text-gray-800"
-                    }`}
+                    className={`px-3 py-1 text-sm font-medium rounded-full ${order.status === "Processing"
+                      ? "bg-yellow-100 text-yellow-800"
+                      : order.status === "Confirmed"
+                        ? "bg-lime-100 text-lime-800"
+                        : order.status === "Shipped"
+                          ? "bg-purple-100 text-purple-800"
+                          : order.status === "Out for Delivery"
+                            ? "bg-indigo-100 text-indigo-800"
+                            : order.status === "Delivered"
+                              ? "bg-green-100 text-green-800"
+                              : order.status === "Cancelled"
+                                ? "bg-red-100 text-red-800"
+                                : "bg-gray-100 text-gray-800"
+                      }`}
                   >
                     {order.status || "New"}
                   </span>
@@ -449,9 +448,8 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                       <option value="Paid">Paid</option>
                     </select>
                     <span
-                      className={`px-3 py-1 text-sm font-medium rounded-full ${
-                        order.isPaid ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-                      }`}
+                      className={`px-3 py-1 text-sm font-medium rounded-full ${order.isPaid ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                        }`}
                     >
                       {order.isPaid ? "Paid" : "Unpaid"}
                     </span>
@@ -494,7 +492,7 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                           )}
                           {item.selectedColorData && (
                             <p className="text-xs text-purple-600 font-medium mt-1 flex items-center">
-                              <span className="inline-block w-3 h-3 rounded-full mr-1 border border-gray-300" style={{backgroundColor: item.selectedColorData.color?.toLowerCase() || '#9333ea'}}></span>
+                              <span className="inline-block w-3 h-3 rounded-full mr-1 border border-gray-300" style={{ backgroundColor: item.selectedColorData.color?.toLowerCase() || '#9333ea' }}></span>
                               Color: {item.selectedColorData.color}
                             </p>
                           )}
@@ -578,11 +576,11 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                   (!selectedTotals.hasPaymentCharges && fallbackDynamicCharges.some(c => c.name?.toLowerCase().includes('shipping'))) ||
                   (!selectedTotals.hasPaymentCharges && fallbackDynamicCharges.length === 0 && selectedTotals.isCOD && selectedTotals.codShippingFee > 0)
                 )) && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Shipping:</span>
-                    <span className="text-gray-900">{selectedTotals.shipping === 0 ? "Free" : formatPrice(selectedTotals.shipping)}</span>
-                  </div>
-                )}
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Delivery Charges:</span>
+                      <span className="text-gray-900">{selectedTotals.shipping === 0 ? "Free" : formatPrice(selectedTotals.shipping)}</span>
+                    </div>
+                  )}
                 {selectedTotals.hasPaymentCharges ? (
                   selectedTotals.paymentCharges.map((charge, index) => (
                     <div key={index} className="flex justify-between">
@@ -607,7 +605,7 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                     )}
                     {selectedTotals.isCOD && selectedTotals.codShippingFee > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-yellow-700 text-sm">🚚 COD Shipping Fee:</span>
+                        <span className="text-yellow-700 text-sm">🚚 COD Delivery Fee:</span>
                         <span className="text-yellow-700 text-sm">{formatPrice(selectedTotals.codShippingFee)}</span>
                       </div>
                     )}
@@ -639,10 +637,6 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                     <span className="text-green-600">-{formatPrice(selectedTotals.loyaltyDiscount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-gray-600">VAT (Included):</span>
-                  <span className="text-gray-900">{formatPrice(selectedTotals.tax)}</span>
-                </div>
                 {selectedBaseDiscount > 0 && (
                   <div className="flex justify-between">
                     <span className="text-gray-600">Offer Discount:</span>
@@ -675,7 +669,7 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
               {/* Shipping Address */}
               <div className="bg-white border rounded-lg p-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Shipping / Pickup Address</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Delivery / Pickup Address</h3>
                 <div className="space-y-2">
                   {order.shippingAddress ? (
                     <>

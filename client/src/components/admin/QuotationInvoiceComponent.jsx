@@ -21,7 +21,7 @@ const COMPANY = {
   name: "IRHA'S WARDROBE",
   address: "[registered business address], Pakistan",
   phone: "[customer service number]",
-  email: "sales@irhaas.com",
+  email: "info@irhaas.com",
   website: "https://www.irhaas.com",
   trn: "[NTN / STRN]",
 }
