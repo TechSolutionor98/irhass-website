@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react"
 import { useSearchParams } from "react-router-dom"
 import axios from "axios"
-import { Save, Eye, EyeOff, Palette, Lock, Globe, DollarSign } from "lucide-react"
+import { Save, Eye, EyeOff, Palette, Lock, Globe, DollarSign, Truck } from "lucide-react"
 import AdminCountryManager from "./AdminCountryManager"
+import AdminLeopardsCourierSettings from "../../components/admin/AdminLeopardsCourierSettings"
 
 import config from "../../config/config"
 const AdminSettings = () => {
@@ -113,6 +114,7 @@ const AdminSettings = () => {
 
   const tabs = [
     { id: "countries", name: "GCC Countries & Currencies", icon: DollarSign },
+    { id: "leopards", name: "Leopards Courier", icon: Truck },
     { id: "security", name: "Security", icon: Lock },
   ]
 
@@ -162,6 +164,8 @@ const AdminSettings = () => {
         ) : (
           <>
             {/* Security Settings */}
+            {activeTab === "leopards" && <AdminLeopardsCourierSettings />}
+
             {activeTab === "security" && (
               <div className="bg-white rounded-lg shadow-sm p-6">
                 <h2 className="text-xl font-bold mb-6">Security Settings</h2>

@@ -365,6 +365,31 @@ const orderSchema = mongoose.Schema(
     trackingId: {
       type: String,
     },
+    courier: {
+      provider: { type: String, default: "Leopards" },
+      trackingNumber: { type: String }, // CN Number
+      slipUrl: { type: String }, // Official Airway Bill print link
+      bookedAt: { type: Date },
+      status: { type: String }, // Booked, In Transit, Delivered, etc.
+      statusRemarks: { type: String },
+      originCityId: { type: Number },
+      destinationCityId: { type: Number },
+      destinationCityName: { type: String },
+      weightGrams: { type: Number, default: 1000 },
+      pieces: { type: Number, default: 1 },
+      collectAmount: { type: Number }, // COD amount to collect (populated upon booking)
+      isCancelled: { type: Boolean, default: false },
+      cancelledAt: { type: Date },
+      trackingHistory: [
+        {
+          status: { type: String },
+          receiverName: { type: String },
+          activityDate: { type: String },
+          reason: { type: String },
+        },
+      ],
+      lastTrackedAt: { type: Date },
+    },
     estimatedDelivery: {
       type: Date,
     },

@@ -91,6 +91,19 @@ const settingsSchema = mongoose.Schema(
       enum: ["default", "compact", "modern", "minimal", "card", "banner", "circularCard"],
       default: "default",
     },
+    leopardsCourier: {
+      apiKey: { type: String, default: "" },
+      apiPassword: { type: String, default: "" },
+      originCityId: { type: Number, default: 789 },
+      originCityName: { type: String, default: "Lahore" },
+      shipperName: { type: String, default: "IRHA'S WARDROBE" },
+      shipperPhone: { type: String, default: "03214980835" },
+      shipperEmail: { type: String, default: "info@irhaas.com" },
+      shipperAddress: { type: String, default: "26 Mughal Street, Bilal Road, Rasheed Pura, Cantt, Lahore" },
+      isLive: { type: Boolean, default: true },
+      defaultWeightGrams: { type: Number, default: 1000 },
+      autoBookOnStatus: { type: String, default: "none" }, // "none" or "Ready for Shipment" or "Shipped"
+    },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

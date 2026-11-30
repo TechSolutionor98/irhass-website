@@ -21,6 +21,7 @@ import { getPaymentMethodDisplay, getPaymentMethodBadgeColor, getOrderCountryNam
 import { paymentMethodChargeAPI, adminAPI } from "../../services/api"
 import InvoiceComponent from "./InvoiceComponent"
 import QuotationInvoiceComponent from "./QuotationInvoiceComponent"
+import LeopardsCourierSection from "./LeopardsCourierSection"
 import { askToEmailCustomer } from "../../utils/customerEmail"
 import { orderCustomerName, orderCustomerEmail, orderCustomerPhone, orderPickupStore } from "../../utils/orderCustomer"
 
@@ -831,6 +832,18 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                   )}
                 </div>
               </div>
+
+              {!isQuotation && (
+                <LeopardsCourierSection
+                  key={order._id || order.id || "leopards"}
+                  order={order}
+                  onOrderUpdated={(updated) => {
+                    setOrder(updated)
+                    setTrackingId(updated.trackingId || "")
+                    if (onUpdate) onUpdate(updated)
+                  }}
+                />
+              )}
 
               {showCouponDetail && (
                 <div className="mt-4 bg-lime-50 border border-lime-200 p-4 rounded-lg space-y-2">

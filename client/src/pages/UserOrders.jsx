@@ -735,10 +735,10 @@ const UserOrders = () => {
                                   <Truck className="w-5 h-5 text-purple-600" />
                                   Delivery Information
                                 </h4>
-                                <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-4 flex flex-col sm:flex-row gap-6">
+                                <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-4 flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between">
                                   <div>
-                                    <p className="text-sm text-gray-500 mb-1">Tracking ID</p>
-                                    <p className="font-semibold text-gray-900">{selectedOrder.trackingId}</p>
+                                    <p className="text-sm text-gray-500 mb-1">Tracking ID (Leopards)</p>
+                                    <p className="font-semibold text-gray-900 font-mono">{selectedOrder.trackingId}</p>
                                   </div>
                                   {selectedOrder.estimatedDelivery && (
                                     <div>
@@ -746,6 +746,16 @@ const UserOrders = () => {
                                       <p className="font-semibold text-gray-900">{new Date(selectedOrder.estimatedDelivery).toLocaleDateString()}</p>
                                     </div>
                                   )}
+                                  <div>
+                                    <a
+                                      href={`https://www.leopardscourier.com/leopards-tracking?track_numbers=${selectedOrder.trackingId}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                                    >
+                                      Track on Leopards &rarr;
+                                    </a>
+                                  </div>
                                 </div>
                               </div>
                             )}

@@ -326,11 +326,27 @@ const TrackOrder = () => {
                   <dd className="font-semibold text-stone-900">{formatPrice(orderData.totalPrice)}</dd>
                 </div>
                 {orderData.trackingId && (
-                  <div className="flex gap-3">
-                    <dt className="w-28 flex-shrink-0 text-stone-500">
-                      <TranslatedText>Tracking</TranslatedText>
-                    </dt>
-                    <dd className="break-all text-stone-900">{orderData.trackingId}</dd>
+                  <div className="flex flex-col gap-2 pt-2 border-t border-stone-100">
+                    <div className="flex gap-3 items-center">
+                      <dt className="w-28 flex-shrink-0 text-stone-500">
+                        <TranslatedText>Courier</TranslatedText>
+                      </dt>
+                      <dd className="font-mono font-semibold text-stone-900">
+                        {orderData.courier?.provider || "Leopards"}: {orderData.trackingId}
+                      </dd>
+                    </div>
+                    <div className="pt-0.5">
+                      <a
+                        href={`https://www.leopardscourier.com/leopards-tracking?track_numbers=${orderData.trackingId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800 transition"
+                      >
+                        <Truck className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Track on Leopards Courier Portal</span>
+                        <span>&rarr;</span>
+                      </a>
+                    </div>
                   </div>
                 )}
               </dl>
