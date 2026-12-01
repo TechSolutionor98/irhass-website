@@ -18,7 +18,13 @@ import ReferralRewardModal from "../components/ReferralRewardModal"
 import { getProvincesForCountry } from "../utils/countryStates"
 import { DEFAULT_VAT_RATE } from "../utils/vat"
 import AddressAutocomplete from "../components/AddressAutocomplete"
-import { resolveDeliveryCharge, selectDeliveryMethod, describeDeliveryBlock } from "../utils/deliveryCharge"
+import {
+  resolveDeliveryCharge,
+  selectDeliveryMethod,
+  filterDeliveryMethodsForCity,
+  isCitySpecificMethod,
+  describeDeliveryBlock,
+} from "../utils/deliveryCharge"
 import { rememberReturnPath } from "../utils/authRedirect"
 import { Truck, Shield, MapPin, ChevronDown, ChevronUp, Banknote, Clock, X, Plus, Minus, Trash2, Gift, Percent, Copy, Check, Ticket } from "lucide-react"
 import { Dialog } from "@headlessui/react"
@@ -387,11 +393,6 @@ const Checkout = () => {
           },
         })
         setDeliveryOptions(data)
-        if (data.length > 0) {
-          setSelectedDelivery(data[0])
-        } else {
-          setSelectedDelivery(null)
-        }
       } catch (err) {
         console.error("Error fetching country delivery charges:", err)
       }
@@ -606,15 +607,28 @@ const Checkout = () => {
   // Discounts are deliberately excluded: a band is about the size of the basket.
   const deliveryGoodsSubtotal = cartTotals.totalOfferPrice + protectionTotal
 
-  // Resolved through the shared rules, so what the shopper is quoted is what the order
-  // endpoint will charge. Honours their pick while it is still valid for this basket and
-  // otherwise falls to the cheapest usable method.
+  // Resolved through the shared rules (subtotal + delivery city), so what the shopper is
+  // quoted matches what the server charges.
   const resolvedDelivery = useMemo(
-    () => selectDeliveryMethod(deliveryOptions || [], deliveryGoodsSubtotal, selectedDelivery?._id),
-    [deliveryOptions, deliveryGoodsSubtotal, selectedDelivery?._id],
+    () => selectDeliveryMethod(deliveryOptions || [], deliveryGoodsSubtotal, selectedDelivery?._id, formData.city),
+    [deliveryOptions, deliveryGoodsSubtotal, selectedDelivery?._id, formData.city],
   )
 
-  const fallbackDelivery = resolvedDelivery.method || selectedDelivery || deliveryOptions?.[0]
+  const visibleDeliveryOptions = useMemo(() => {
+    const list = Array.isArray(deliveryOptions) ? deliveryOptions : []
+    if (!String(formData.city || "").trim()) return list
+    const scoped = filterDeliveryMethodsForCity(list, formData.city)
+    return scoped.length > 0 ? scoped : list
+  }, [deliveryOptions, formData.city])
+
+  // Keep selectedDelivery synced whenever city or delivery options change
+  useEffect(() => {
+    if (resolvedDelivery?.method && resolvedDelivery.method._id !== selectedDelivery?._id) {
+      setSelectedDelivery(resolvedDelivery.method)
+    }
+  }, [resolvedDelivery?.method, selectedDelivery?._id, setSelectedDelivery])
+
+  const fallbackDelivery = resolvedDelivery.method || selectedDelivery || visibleDeliveryOptions?.[0] || deliveryOptions?.[0]
   const deliveryCharge = deliveryType === "home" && hasAdminDeliveryCharges ? resolvedDelivery.charge : 0
 
   // Home delivery is off the table for this basket -- too small for every method the shop
@@ -2534,12 +2548,43 @@ const Checkout = () => {
                   </label>
                   <input
                     type="text"
+                    list="checkout-pk-cities"
                     className={addressInputClass}
                     value={formData.city}
                     onChange={(e) => setFormData((prev) => ({ ...prev, city: e.target.value }))}
-                    placeholder="City"
+                    placeholder="e.g. Lahore, Karachi, Islamabad"
                     required
                   />
+                  <datalist id="checkout-pk-cities">
+                    <option value="Lahore" />
+                    <option value="Karachi" />
+                    <option value="Islamabad" />
+                    <option value="Rawalpindi" />
+                    <option value="Faisalabad" />
+                    <option value="Multan" />
+                    <option value="Gujranwala" />
+                    <option value="Sialkot" />
+                    <option value="Peshawar" />
+                    <option value="Quetta" />
+                    <option value="Hyderabad" />
+                    <option value="Bahawalpur" />
+                    <option value="Sargodha" />
+                    <option value="Abbottabad" />
+                    <option value="Gujrat" />
+                    <option value="Sahiwal" />
+                    <option value="Sheikhupura" />
+                    <option value="Kasur" />
+                    <option value="Okara" />
+                    <option value="Mardan" />
+                    <option value="Rahim Yar Khan" />
+                  </datalist>
+                  {hasAdminDeliveryCharges && deliveryOptions.some(isCitySpecificMethod) && (
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      {String(formData.city || "").trim()
+                        ? `${fallbackDelivery?.name || "Delivery"}: ${formatPrice(deliveryCharge)}`
+                        : "Delivery charges update automatically based on your city."}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -3417,14 +3462,21 @@ const Checkout = () => {
                 <div className="border-t border-gray-100 p-4 sm:p-5 lg:border-t-0 lg:border-l lg:w-72 lg:flex-shrink-0">
                   <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
                     <Truck size={15} className="text-gray-500" />
-                    <TranslatedText>Delivery Options</TranslatedText>
+                    <TranslatedText>Delivery Charges</TranslatedText>
                   </label>
+                  {!String(formData.city || "").trim() && deliveryOptions.some(isCitySpecificMethod) && (
+                    <p className="mb-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
+                      <TranslatedText>Enter your city above to apply your exact delivery charge.</TranslatedText>
+                    </p>
+                  )}
                   <div className="space-y-2">
-                    {deliveryOptions.map((opt) => {
-                      const quote = resolveDeliveryCharge(opt, deliveryGoodsSubtotal)
+                    {visibleDeliveryOptions.map((opt) => {
+                      const quote = resolveDeliveryCharge(opt, deliveryGoodsSubtotal, formData.city)
                       const isSelected = (selectedDelivery?._id || fallbackDelivery?._id) === opt._id
                       const priceLabel = !quote.available
-                        ? `min ${formatPrice(quote.minRequired)}`
+                        ? quote.reason === "area_not_covered"
+                          ? "Other city"
+                          : `min ${formatPrice(quote.minRequired)}`
                         : quote.isFree
                           ? "Free"
                           : formatPrice(quote.charge)
@@ -3667,11 +3719,11 @@ const Checkout = () => {
                 {hasAdminDeliveryCharges && deliveryType === "home" && (
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">
-                      <TranslatedText>Shipping</TranslatedText>
+                      <TranslatedText>Delivery Charges</TranslatedText>
                       {fallbackDelivery?.name ? ` (${fallbackDelivery.name})` : ""}
                     </span>
-                    <span className={deliveryCharge === 0 ? "font-semibold text-green-600" : "text-black"}>
-                      {deliveryCharge === 0 ? <TranslatedText>Free</TranslatedText> : formatPrice(deliveryCharge)}
+                    <span className="text-black font-medium">
+                      {formatPrice(deliveryCharge)}
                     </span>
                   </div>
                 )}
@@ -3761,13 +3813,6 @@ const Checkout = () => {
                   <span className="text-black"><TranslatedText>Total Amount</TranslatedText></span>
                   <span className="text-black">{formatPrice(finalTotal)}</span>
                 </div>
-
-                {hasAdminDeliveryCharges && deliveryType === "home" && deliveryCharge === 0 && (
-                  <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
-                    <span className="text-lg">🎉</span>
-                    <p className="text-sm text-green-700 font-medium"><TranslatedText>Free shipping is applied to this order.</TranslatedText></p>
-                  </div>
-                )}
               </div>
 
               {/* Place order — the single action for the stacked (Amazon-style) layout. It
@@ -3954,10 +3999,11 @@ const Checkout = () => {
                       </label>
                       <input
                         type="text"
+                        list="checkout-pk-cities"
                         className={addressInputClass}
                         value={addressDetails.city}
                         onChange={(e) => setAddressDetails({ ...addressDetails, city: e.target.value })}
-                        placeholder="City"
+                        placeholder="e.g. Lahore, Karachi, Islamabad"
                         required
                       />
                     </div>

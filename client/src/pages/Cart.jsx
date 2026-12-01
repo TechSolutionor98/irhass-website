@@ -33,7 +33,7 @@ import TranslatedText from "../components/TranslatedText"
 import PromoPopup from "../components/PromoPopup"
 
 import config from "../config/config"
-import { selectDeliveryMethod, describeDeliveryBlock } from "../utils/deliveryCharge"
+import { selectDeliveryMethod, resolveDeliveryCharge, isCitySpecificMethod, describeDeliveryBlock } from "../utils/deliveryCharge"
 import { useLoyalty } from "../context/LoyaltyContext"
 import LoyaltyEarnBadge from "../components/LoyaltyEarnBadge"
 import LoyaltyRedeemPanel from "../components/LoyaltyRedeemPanel"
@@ -447,20 +447,44 @@ const Cart = () => {
 
   const hasAdminDeliveryCharges = (deliveryOptions?.length || 0) > 0
 
+  const knownCartCity = useMemo(() => {
+    try {
+      const saved = localStorage.getItem("savedShippingAddress")
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed?.city) return String(parsed.city).trim()
+      }
+    } catch {}
+    return String(user?.address?.city || "").trim()
+  }, [user?.address?.city])
+
+  const hasCityBasedDelivery = useMemo(
+    () => (deliveryOptions || []).some(isCitySpecificMethod),
+    [deliveryOptions],
+  )
+
   // The goods subtotal every delivery band is measured against -- items only, before any
   // coupon or points. Same figure the checkout and the server use, so all three agree on
   // the shipping.
   const deliveryGoodsSubtotal = cartTotals.totalCurrentPrice + protectionTotal
 
-  // Resolved through the shared bands rather than read off the method, so a basket past
-  // the maximum shows free here exactly as it will at checkout.
   const resolvedDelivery = useMemo(
-    () => selectDeliveryMethod(deliveryOptions || [], deliveryGoodsSubtotal, selectedDelivery?._id),
-    [deliveryOptions, deliveryGoodsSubtotal, selectedDelivery?._id],
+    () => selectDeliveryMethod(deliveryOptions || [], deliveryGoodsSubtotal, selectedDelivery?._id, knownCartCity),
+    [deliveryOptions, deliveryGoodsSubtotal, selectedDelivery?._id, knownCartCity],
   )
 
+  const deliveryRateSummary = useMemo(() => {
+    const charges = (deliveryOptions || [])
+      .map((opt) => resolveDeliveryCharge(opt, deliveryGoodsSubtotal))
+      .filter((r) => r.available)
+      .map((r) => r.charge)
+    if (charges.length === 0) return null
+    return { min: Math.min(...charges), max: Math.max(...charges) }
+  }, [deliveryOptions, deliveryGoodsSubtotal])
+
+  const showCityEstimatePending = hasAdminDeliveryCharges && hasCityBasedDelivery && !knownCartCity
   const fallbackDelivery = resolvedDelivery.method || selectedDelivery || deliveryOptions?.[0]
-  const deliveryCharge = hasAdminDeliveryCharges ? resolvedDelivery.charge : 0
+  const deliveryCharge = hasAdminDeliveryCharges && !showCityEstimatePending ? resolvedDelivery.charge : 0
 
   const deliveryBlocked = hasAdminDeliveryCharges && !resolvedDelivery.available
   const deliveryBlockedMessage = deliveryBlocked ? describeDeliveryBlock(resolvedDelivery, formatPrice) : ""
@@ -823,19 +847,26 @@ const Cart = () => {
                   )}
 
                   {/* Delivery method is chosen on the checkout page (beside the products);
-                      the cart only shows the resulting shipping line below. */}
+                      the cart only shows the delivery charges line below. */}
                   {hasAdminDeliveryCharges && !deliveryBlocked && (
                     <SummaryRow
                       label={
                         <>
-                          <TranslatedText>Shipping</TranslatedText>
-                          {fallbackDelivery?.name ? <span className="text-gray-400"> ({fallbackDelivery.name})</span> : null}
+                          <TranslatedText>Delivery Charges</TranslatedText>
+                          {!showCityEstimatePending && fallbackDelivery?.name ? (
+                            <span className="text-gray-400"> ({fallbackDelivery.name})</span>
+                          ) : null}
                         </>
                       }
                       value={
-                        deliveryCharge === 0 ? (
-                          <span className="font-semibold text-green-600">
-                            <TranslatedText>Free</TranslatedText>
+                        showCityEstimatePending && deliveryRateSummary ? (
+                          <span className="text-gray-700 text-xs sm:text-sm">
+                            {deliveryRateSummary.min === deliveryRateSummary.max
+                              ? formatPrice(deliveryRateSummary.min)
+                              : `${formatPrice(deliveryRateSummary.min)} – ${formatPrice(deliveryRateSummary.max)}`}
+                            <span className="block text-[11px] font-normal text-gray-500">
+                              <TranslatedText>Calculated by city at checkout</TranslatedText>
+                            </span>
                           </span>
                         ) : (
                           formatPrice(deliveryCharge)
@@ -932,10 +963,9 @@ const Cart = () => {
                     <span className="text-lg font-bold text-gray-900 whitespace-nowrap">{formatPrice(totalWithDeliveryTaxCoupon)}</span>
                   </div>
 
-                  {hasAdminDeliveryCharges && !deliveryBlocked && deliveryCharge === 0 && (
-                    <p className="mt-3 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
-                      <Truck size={14} />
-                      <TranslatedText>Free shipping is applied to this order.</TranslatedText>
+                  {showCityEstimatePending && (
+                    <p className="mt-1.5 text-xs text-gray-500">
+                      <TranslatedText>Delivery charges will be added based on your city at checkout.</TranslatedText>
                     </p>
                   )}
 

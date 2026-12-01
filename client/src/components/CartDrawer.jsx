@@ -404,7 +404,7 @@ const CartDrawer = () => {
               )}
 
               <p className="mt-3 text-sm text-stone-500">
-                <TranslatedText>Shipping calculated at checkout</TranslatedText>
+                <TranslatedText>Delivery charges calculated by city at checkout</TranslatedText>
               </p>
 
               <button

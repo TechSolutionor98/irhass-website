@@ -21,9 +21,9 @@ const AddDeliveryCharge = () => {
     charge: "",
     minOrderAmount: "",
     maxOrderAmount: "",
-    deliveryTime: "1-2 business days",
-    country: "United Arab Emirates",
-    countryCode: "AE",
+    deliveryTime: "2-4 business days",
+    country: "Pakistan",
+    countryCode: "PK",
     isInternational: false,
     applicableAreas: [""],
     isActive: true,
@@ -32,6 +32,7 @@ const AddDeliveryCharge = () => {
   const [isEdit, setIsEdit] = useState(false);
 
   const COUNTRY_MAP = {
+    "Pakistan": { code: "PK", defaultTime: "2-4 business days", isIntl: false },
     "United Arab Emirates": { code: "AE", defaultTime: "1-2 business days", isIntl: false },
     "Oman": { code: "OM", defaultTime: "3-5 business days", isIntl: true },
     "Saudi Arabia": { code: "SA", defaultTime: "3-5 business days", isIntl: true },
@@ -83,7 +84,7 @@ const AddDeliveryCharge = () => {
   }, [id])
 
   const handleCountryChange = (countryName) => {
-    const info = COUNTRY_MAP[countryName] || { code: "OTHER", defaultTime: "3-7 business days", isIntl: countryName !== "United Arab Emirates" }
+    const info = COUNTRY_MAP[countryName] || { code: "OTHER", defaultTime: "3-7 business days", isIntl: !["Pakistan", "United Arab Emirates"].includes(countryName) }
     setFormData((prev) => ({
       ...prev,
       country: countryName,
@@ -239,6 +240,7 @@ const AddDeliveryCharge = () => {
                     onChange={(e) => handleCountryChange(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                   >
+                    <option value="Pakistan">Pakistan (Domestic)</option>
                     <option value="United Arab Emirates">United Arab Emirates (UAE)</option>
                     <option value="Oman">Oman</option>
                     <option value="Saudi Arabia">Saudi Arabia</option>
@@ -485,19 +487,24 @@ const AddDeliveryCharge = () => {
 
             {/* Applicable Areas */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-lg font-semibold text-gray-900">Applicable Areas</h2>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Applicable Cities / Areas</h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Add city names (e.g., <strong>Lahore</strong>) to apply this rate only to those cities. Leave empty to make it the default rate for all other cities (e.g., Out of Lahore).
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={addArea}
                   className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200 shadow-sm"
                 >
                   <Plus size={18} className="mr-2" />
-                  Add Area
+                  Add City / Area
                 </button>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-4 mt-4">
                 {formData.applicableAreas.map((area, index) => (
                   <div key={index} className="flex items-center space-x-4">
                     <div className="flex-1">
@@ -506,7 +513,7 @@ const AddDeliveryCharge = () => {
                         value={area}
                         onChange={(e) => handleAreaChange(index, e.target.value)}
                         className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="e.g., Dubai, Abu Dhabi, Sharjah"
+                        placeholder="e.g., Lahore (or leave blank for all other cities)"
                       />
                     </div>
                     {formData.applicableAreas.length > 1 && (

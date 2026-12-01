@@ -84,11 +84,12 @@ const AdminDeliveryCharges = () => {
       charge.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       charge.country?.toLowerCase().includes(searchTerm.toLowerCase())
 
-    const chargeCountry = charge.country || "United Arab Emirates"
+    const chargeCountry = charge.country || "Pakistan"
     const matchesCountry =
       selectedCountryFilter === "ALL" ||
+      (selectedCountryFilter === "PK" && (chargeCountry === "Pakistan" || charge.countryCode === "PK")) ||
       (selectedCountryFilter === "UAE" && (chargeCountry === "United Arab Emirates" || charge.countryCode === "AE")) ||
-      (selectedCountryFilter === "INTL" && (charge.isInternational || chargeCountry !== "United Arab Emirates")) ||
+      (selectedCountryFilter === "INTL" && (charge.isInternational || !["Pakistan", "United Arab Emirates"].includes(chargeCountry))) ||
       chargeCountry === selectedCountryFilter
 
     return matchesSearch && matchesCountry
@@ -149,7 +150,8 @@ const AdminDeliveryCharges = () => {
                   className="w-full sm:w-48 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
                   <option value="ALL">All Countries</option>
-                  <option value="United Arab Emirates">UAE (Domestic)</option>
+                  <option value="Pakistan">Pakistan (Domestic)</option>
+                  <option value="United Arab Emirates">UAE</option>
                   <option value="Oman">Oman</option>
                   <option value="Saudi Arabia">Saudi Arabia</option>
                   <option value="Qatar">Qatar</option>
@@ -210,15 +212,15 @@ const AdminDeliveryCharges = () => {
                         <td className="py-4 px-6">
                           <div className="flex flex-col gap-1 items-start">
                             <span className="font-medium text-gray-900 text-sm">
-                              {charge.country || "United Arab Emirates"}
+                              {charge.country || "Pakistan"}
                             </span>
-                            {charge.isInternational || (charge.country && charge.country !== "United Arab Emirates") ? (
+                            {charge.isInternational || (charge.country && !["Pakistan", "United Arab Emirates"].includes(charge.country)) ? (
                               <span className="bg-purple-100 text-purple-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
                                 International
                               </span>
                             ) : (
                               <span className="bg-green-100 text-green-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                                Domestic (UAE)
+                                Domestic ({charge.countryCode || (charge.country === "Pakistan" ? "PK" : "AE")})
                               </span>
                             )}
                           </div>

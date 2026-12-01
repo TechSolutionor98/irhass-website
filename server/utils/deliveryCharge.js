@@ -17,7 +17,10 @@
 //   subtotal inside a tier               -> that tier's charge
 //   subtotal above every tier's maximum  -> free shipping
 //
-// That last rule is the point of the maximum: past it, delivery stops being charged.
+// Area matching (`applicableAreas`):
+//   - Methods with non-empty `applicableAreas` only apply to matching cities (e.g. "Lahore").
+//   - Methods with empty `applicableAreas` act as the fallback ("Out of Lahore" / other cities)
+//     when no city-specific method matches the customer's city.
 
 const toNumber = (value, fallback = 0) => {
   const n = Number(value)
@@ -25,6 +28,55 @@ const toNumber = (value, fallback = 0) => {
 }
 
 const round2 = (value) => Math.round((toNumber(value, 0) + Number.EPSILON) * 100) / 100
+
+const CITY_ALIASES = {
+  lhr: "lahore",
+  khi: "karachi",
+  isb: "islamabad",
+  rwp: "rawalpindi",
+  fsd: "faisalabad",
+  mux: "multan",
+  pew: "peshawar",
+  uet: "quetta",
+  skt: "sialkot",
+  guj: "gujranwala",
+}
+
+export function normalizeCityName(value) {
+  const cleaned = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  if (!cleaned) return ""
+  return CITY_ALIASES[cleaned] || cleaned
+}
+
+export function getNormalizedApplicableAreas(method) {
+  if (!method || !Array.isArray(method.applicableAreas)) return []
+  return method.applicableAreas.map(normalizeCityName).filter(Boolean)
+}
+
+export function isCitySpecificMethod(method) {
+  return getNormalizedApplicableAreas(method).length > 0
+}
+
+export function matchesMethodCity(method, city) {
+  const areas = getNormalizedApplicableAreas(method)
+  if (areas.length === 0) return true
+
+  const normalizedCity = normalizeCityName(city)
+  if (!normalizedCity) return false
+
+  return areas.some((area) => {
+    if (normalizedCity === area) return true
+    // Match whole words like "Lahore Cantt", "DHA Lahore", "Lahore City"
+    const escaped = area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`, "i").test(normalizedCity)
+  })
+}
 
 /**
  * The tiers a delivery method actually has.
@@ -64,19 +116,32 @@ export function getDeliveryTiers(method) {
 }
 
 /**
- * What this delivery method costs for a basket of this size, or why it cannot be used.
+ * What this delivery method costs for a basket of this size and city, or why it cannot be used.
  *
  * @param {object} method   a DeliveryCharge document (or plain object)
- * @param {number} subtotal the goods subtotal, in AED, before discounts
+ * @param {number} subtotal the goods subtotal, in PKR, before discounts
+ * @param {string} city     optional customer delivery city
  * @returns {{ available: boolean, charge: number, isFree: boolean, reason: string|null,
  *            minRequired: number|null, shortfall: number }}
  */
-export function resolveDeliveryCharge(method, subtotal) {
+export function resolveDeliveryCharge(method, subtotal, city = "") {
   const goods = Math.max(0, toNumber(subtotal, 0))
   const tiers = getDeliveryTiers(method)
 
   if (tiers.length === 0) {
     return { available: false, charge: 0, isFree: false, reason: "not_configured", minRequired: null, shortfall: 0 }
+  }
+
+  const normalizedCity = normalizeCityName(city)
+  if (normalizedCity && isCitySpecificMethod(method) && !matchesMethodCity(method, normalizedCity)) {
+    return {
+      available: false,
+      charge: 0,
+      isFree: false,
+      reason: "area_not_covered",
+      minRequired: null,
+      shortfall: 0,
+    }
   }
 
   // The cheapest basket this method will accept at all.
@@ -132,15 +197,40 @@ export function resolveDeliveryCharge(method, subtotal) {
 }
 
 /**
- * Pick the method to use out of everything configured for the country.
+ * Filter candidate methods to those applicable for the given city.
+ *
+ * When a city is provided and at least one city-specific method (`applicableAreas` non-empty)
+ * matches it, only matching city-specific methods apply (so e.g. Lahore gets Lahore Rs 250
+ * rather than Out of Lahore Rs 350). Otherwise general fallback methods (`applicableAreas`
+ * empty) apply.
+ */
+export function filterDeliveryMethodsForCity(methods, city = "") {
+  const list = Array.isArray(methods) ? methods : []
+  const normalizedCity = normalizeCityName(city)
+
+  if (!normalizedCity) {
+    const generalMethods = list.filter((m) => !isCitySpecificMethod(m))
+    return generalMethods.length > 0 ? generalMethods : list
+  }
+
+  const matchingCityMethods = list.filter((m) => isCitySpecificMethod(m) && matchesMethodCity(m, normalizedCity))
+  if (matchingCityMethods.length > 0) {
+    return matchingCityMethods
+  }
+
+  return list.filter((m) => !isCitySpecificMethod(m))
+}
+
+/**
+ * Pick the method to use out of everything configured for the country (and city).
  *
  * `preferredId` is what the shopper chose. It is honoured when it is still usable for this
- * basket; otherwise the cheapest usable method is taken, so a basket is never refused
- * because of a stale selection while a valid option exists.
+ * basket and city; otherwise the cheapest usable method for that city is taken.
  */
-export function selectDeliveryMethod(methods, subtotal, preferredId = null) {
+export function selectDeliveryMethod(methods, subtotal, preferredId = null, city = "") {
   const list = Array.isArray(methods) ? methods : []
-  const resolved = list.map((method) => ({ method, ...resolveDeliveryCharge(method, subtotal) }))
+  const scopedList = filterDeliveryMethodsForCity(list, city)
+  const resolved = scopedList.map((method) => ({ method, ...resolveDeliveryCharge(method, subtotal, city) }))
 
   if (preferredId) {
     const preferred = resolved.find((entry) => String(entry.method._id) === String(preferredId))
@@ -179,7 +269,21 @@ export function describeDeliveryBlock(result, formatAmount = (n) => `Rs ${Number
     )} more to your cart, or choose store pickup.`
   }
 
+  if (result.reason === "area_not_covered") {
+    return "This delivery option is not available for your selected city."
+  }
+
   return "Delivery is not available for this order. Please choose store pickup or contact support."
 }
 
-export default { getDeliveryTiers, resolveDeliveryCharge, selectDeliveryMethod, describeDeliveryBlock }
+export default {
+  normalizeCityName,
+  getNormalizedApplicableAreas,
+  isCitySpecificMethod,
+  matchesMethodCity,
+  getDeliveryTiers,
+  resolveDeliveryCharge,
+  filterDeliveryMethodsForCity,
+  selectDeliveryMethod,
+  describeDeliveryBlock,
+}

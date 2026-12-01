@@ -104,6 +104,10 @@ const settingsSchema = mongoose.Schema(
       defaultWeightGrams: { type: Number, default: 1000 },
       autoBookOnStatus: { type: String, default: "none" }, // "none" or "Ready for Shipment" or "Shipped"
     },
+    cityDeliveryConfigured: {
+      type: Boolean,
+      default: false,
+    },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

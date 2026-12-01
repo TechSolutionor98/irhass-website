@@ -105,6 +105,7 @@ import countryPaymentMethodRoutes from "./routes/countryPaymentMethodRoutes.js"
 import countryRoutes, { seedDefaultCountries } from "./routes/countryRoutes.js"
 import { ensureSubCategorySlugIndexes } from "./utils/ensureSubCategorySlugIndexes.js"
 import { ensurePaymentChargeIndexes } from "./utils/ensurePaymentChargeIndexes.js"
+import { ensureCityDeliverySetup } from "./utils/ensureCityDeliverySetup.js"
 
 dotenv.config()
 
@@ -117,6 +118,7 @@ await connectDB()
 startPushScheduler()
 await ensureSubCategorySlugIndexes()
 await ensurePaymentChargeIndexes()
+await ensureCityDeliverySetup()
 await connectBlogDB()
 await seedDefaultCountries()
 

@@ -532,19 +532,42 @@ router.post(
     let selectedAdminDeliveryCharge = null
 
     if (deliveryType === "home") {
-      const countryFilter = orderCountry?.code
-        ? {
-            isActive: true,
-            $or: [
-              { countryCode: { $regex: new RegExp(`^${orderCountry.code}$`, "i") } },
-              { isInternational: true },
-            ],
-          }
-        : { isActive: true }
+      const addressCountry = String(shippingAddress?.country || "").trim()
+      let candidates = []
 
-      let candidates = await DeliveryCharge.find(countryFilter).sort({ createdAt: -1 }).lean()
-      // Nothing set up for this country: fall back to every active method rather than
+      // Prefer shippingAddress.country first when available (e.g. "Pakistan")
+      if (addressCountry) {
+        candidates = await DeliveryCharge.find({
+          isActive: true,
+          country: { $regex: new RegExp(`^${addressCountry}$`, "i") },
+        })
+          .sort({ createdAt: -1 })
+          .lean()
+      }
+
+      if (candidates.length === 0 && orderCountry?.code) {
+        candidates = await DeliveryCharge.find({
+          isActive: true,
+          $or: [
+            { countryCode: { $regex: new RegExp(`^${orderCountry.code}$`, "i") } },
+            { isInternational: true },
+          ],
+        })
+          .sort({ createdAt: -1 })
+          .lean()
+      }
+
+      // Nothing set up for this country: fall back to Pakistan / all active methods rather than
       // refusing an order over a gap in the configuration.
+      if (candidates.length === 0) {
+        candidates = await DeliveryCharge.find({
+          isActive: true,
+          $or: [{ countryCode: "PK" }, { country: { $regex: /^Pakistan$/i } }],
+        })
+          .sort({ createdAt: -1 })
+          .lean()
+      }
+
       if (candidates.length === 0) {
         candidates = await DeliveryCharge.find({ isActive: true }).sort({ createdAt: -1 }).lean()
       }
@@ -552,7 +575,12 @@ router.post(
       const preferredId =
         typeof deliveryChargeId === "string" && /^[a-fA-F0-9]{24}$/.test(deliveryChargeId) ? deliveryChargeId : null
 
-      const resolved = selectDeliveryMethod(candidates, calculatedItemsPrice, preferredId)
+      const resolved = selectDeliveryMethod(
+        candidates,
+        calculatedItemsPrice,
+        preferredId,
+        shippingAddress?.city || "",
+      )
 
       // The basket is too small for every method that exists. The storefront blocks this
       // too, but it is refused here as well so a direct API call cannot slip past a

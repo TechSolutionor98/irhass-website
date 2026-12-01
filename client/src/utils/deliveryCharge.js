@@ -17,7 +17,10 @@
 //   subtotal inside a tier               -> that tier's charge
 //   subtotal above every tier's maximum  -> free shipping
 //
-// That last rule is the point of the maximum: past it, delivery stops being charged.
+// Area matching (`applicableAreas`):
+//   - Methods with non-empty `applicableAreas` only apply to matching cities (e.g. "Lahore").
+//   - Methods with empty `applicableAreas` act as the fallback ("Out of Lahore" / other cities)
+//     when no city-specific method matches the customer's city.
 
 const toNumber = (value, fallback = 0) => {
   const n = Number(value)
@@ -25,6 +28,54 @@ const toNumber = (value, fallback = 0) => {
 }
 
 const round2 = (value) => Math.round((toNumber(value, 0) + Number.EPSILON) * 100) / 100
+
+const CITY_ALIASES = {
+  lhr: "lahore",
+  khi: "karachi",
+  isb: "islamabad",
+  rwp: "rawalpindi",
+  fsd: "faisalabad",
+  mux: "multan",
+  pew: "peshawar",
+  uet: "quetta",
+  skt: "sialkot",
+  guj: "gujranwala",
+}
+
+export function normalizeCityName(value) {
+  const cleaned = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+  if (!cleaned) return ""
+  return CITY_ALIASES[cleaned] || cleaned
+}
+
+export function getNormalizedApplicableAreas(method) {
+  if (!method || !Array.isArray(method.applicableAreas)) return []
+  return method.applicableAreas.map(normalizeCityName).filter(Boolean)
+}
+
+export function isCitySpecificMethod(method) {
+  return getNormalizedApplicableAreas(method).length > 0
+}
+
+export function matchesMethodCity(method, city) {
+  const areas = getNormalizedApplicableAreas(method)
+  if (areas.length === 0) return true
+
+  const normalizedCity = normalizeCityName(city)
+  if (!normalizedCity) return false
+
+  return areas.some((area) => {
+    if (normalizedCity === area) return true
+    const escaped = area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    return new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`, "i").test(normalizedCity)
+  })
+}
 
 /**
  * The tiers a delivery method actually has.
@@ -50,8 +101,6 @@ export function getDeliveryTiers(method) {
   return tiers
     .map((tier) => {
       const min = Math.max(0, toNumber(tier.minOrderAmount, 0))
-      // Treat 0, null, undefined and "" alike: no ceiling. A tier capped at 0 would be
-      // unusable, so it is far more likely to mean "not set".
       const rawMax = tier.maxOrderAmount
       const max =
         rawMax === null || rawMax === undefined || rawMax === "" || toNumber(rawMax, 0) <= 0
@@ -64,14 +113,15 @@ export function getDeliveryTiers(method) {
 }
 
 /**
- * What this delivery method costs for a basket of this size, or why it cannot be used.
+ * What this delivery method costs for a basket of this size and city, or why it cannot be used.
  *
  * @param {object} method   a DeliveryCharge document (or plain object)
- * @param {number} subtotal the goods subtotal, in AED, before discounts
+ * @param {number} subtotal the goods subtotal, in PKR, before discounts
+ * @param {string} city     optional customer delivery city
  * @returns {{ available: boolean, charge: number, isFree: boolean, reason: string|null,
  *            minRequired: number|null, shortfall: number }}
  */
-export function resolveDeliveryCharge(method, subtotal) {
+export function resolveDeliveryCharge(method, subtotal, city = "") {
   const goods = Math.max(0, toNumber(subtotal, 0))
   const tiers = getDeliveryTiers(method)
 
@@ -79,7 +129,18 @@ export function resolveDeliveryCharge(method, subtotal) {
     return { available: false, charge: 0, isFree: false, reason: "not_configured", minRequired: null, shortfall: 0 }
   }
 
-  // The cheapest basket this method will accept at all.
+  const normalizedCity = normalizeCityName(city)
+  if (normalizedCity && isCitySpecificMethod(method) && !matchesMethodCity(method, normalizedCity)) {
+    return {
+      available: false,
+      charge: 0,
+      isFree: false,
+      reason: "area_not_covered",
+      minRequired: null,
+      shortfall: 0,
+    }
+  }
+
   const lowestMin = tiers[0].minOrderAmount
 
   if (goods < lowestMin) {
@@ -93,7 +154,6 @@ export function resolveDeliveryCharge(method, subtotal) {
     }
   }
 
-  // The tier the basket falls inside.
   const matching = tiers.find(
     (tier) => goods >= tier.minOrderAmount && (tier.maxOrderAmount === null || goods <= tier.maxOrderAmount),
   )
@@ -108,18 +168,12 @@ export function resolveDeliveryCharge(method, subtotal) {
     }
   }
 
-  // Nothing matched, and the basket is not below the minimum. Every tier is therefore
-  // bounded and the basket is either past the highest ceiling, or sitting in a gap the
-  // tiers do not cover.
   const highestMax = tiers.reduce((max, tier) => Math.max(max, tier.maxOrderAmount ?? 0), 0)
 
   if (goods > highestMax) {
-    // Past the maximum: delivery is free.
     return { available: true, charge: 0, isFree: true, reason: null, minRequired: lowestMin, shortfall: 0 }
   }
 
-  // In a gap between two tiers. Charge the last tier the basket did qualify for rather
-  // than refusing the order over a hole in the configuration.
   const previous = [...tiers].reverse().find((tier) => goods >= tier.minOrderAmount)
   return {
     available: true,
@@ -132,15 +186,32 @@ export function resolveDeliveryCharge(method, subtotal) {
 }
 
 /**
- * Pick the method to use out of everything configured for the country.
- *
- * `preferredId` is what the shopper chose. It is honoured when it is still usable for this
- * basket; otherwise the cheapest usable method is taken, so a basket is never refused
- * because of a stale selection while a valid option exists.
+ * Filter candidate methods to those applicable for the given city.
  */
-export function selectDeliveryMethod(methods, subtotal, preferredId = null) {
+export function filterDeliveryMethodsForCity(methods, city = "") {
   const list = Array.isArray(methods) ? methods : []
-  const resolved = list.map((method) => ({ method, ...resolveDeliveryCharge(method, subtotal) }))
+  const normalizedCity = normalizeCityName(city)
+
+  if (!normalizedCity) {
+    const generalMethods = list.filter((m) => !isCitySpecificMethod(m))
+    return generalMethods.length > 0 ? generalMethods : list
+  }
+
+  const matchingCityMethods = list.filter((m) => isCitySpecificMethod(m) && matchesMethodCity(m, normalizedCity))
+  if (matchingCityMethods.length > 0) {
+    return matchingCityMethods
+  }
+
+  return list.filter((m) => !isCitySpecificMethod(m))
+}
+
+/**
+ * Pick the method to use out of everything configured for the country (and city).
+ */
+export function selectDeliveryMethod(methods, subtotal, preferredId = null, city = "") {
+  const list = Array.isArray(methods) ? methods : []
+  const scopedList = filterDeliveryMethodsForCity(list, city)
+  const resolved = scopedList.map((method) => ({ method, ...resolveDeliveryCharge(method, subtotal, city) }))
 
   if (preferredId) {
     const preferred = resolved.find((entry) => String(entry.method._id) === String(preferredId))
@@ -150,8 +221,6 @@ export function selectDeliveryMethod(methods, subtotal, preferredId = null) {
   const usable = resolved.filter((entry) => entry.available).sort((a, b) => a.charge - b.charge)
   if (usable.length > 0) return usable[0]
 
-  // Nothing is usable. Report the smallest gap, so the shopper is told the lowest bar they
-  // could actually clear rather than the highest.
   const blocked = resolved
     .filter((entry) => entry.reason === "below_minimum")
     .sort((a, b) => a.minRequired - b.minRequired)
@@ -179,7 +248,21 @@ export function describeDeliveryBlock(result, formatAmount = (n) => `Rs ${Number
     )} more to your cart, or choose store pickup.`
   }
 
+  if (result.reason === "area_not_covered") {
+    return "This delivery option is not available for your selected city."
+  }
+
   return "Delivery is not available for this order. Please choose store pickup or contact support."
 }
 
-export default { getDeliveryTiers, resolveDeliveryCharge, selectDeliveryMethod, describeDeliveryBlock }
+export default {
+  normalizeCityName,
+  getNormalizedApplicableAreas,
+  isCitySpecificMethod,
+  matchesMethodCity,
+  getDeliveryTiers,
+  resolveDeliveryCharge,
+  filterDeliveryMethodsForCity,
+  selectDeliveryMethod,
+  describeDeliveryBlock,
+}

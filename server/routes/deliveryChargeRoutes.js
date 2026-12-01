@@ -37,27 +37,32 @@ router.get(
   "/",
   asyncHandler(async (req, res) => {
     const { country, countryCode } = req.query
-    let filter = { isActive: true }
 
     if (country || countryCode) {
-      const countryQuery = []
+      let deliveryCharges = []
+
+      // Prefer explicit country name match first (e.g. "Pakistan" over a store-currency code like "AE")
       if (country) {
-        countryQuery.push({ country: { $regex: new RegExp(`^${country}$`, "i") } })
-      }
-      if (countryCode) {
-        countryQuery.push({ countryCode: { $regex: new RegExp(`^${countryCode}$`, "i") } })
+        deliveryCharges = await DeliveryCharge.find({
+          isActive: true,
+          country: { $regex: new RegExp(`^${String(country).trim()}$`, "i") },
+        }).sort({ createdAt: -1 })
       }
 
-      let deliveryCharges = await DeliveryCharge.find({
-        isActive: true,
-        $or: countryQuery,
-      }).sort({ createdAt: -1 })
+      if (deliveryCharges.length === 0 && countryCode) {
+        deliveryCharges = await DeliveryCharge.find({
+          isActive: true,
+          countryCode: { $regex: new RegExp(`^${String(countryCode).trim()}$`, "i") },
+        }).sort({ createdAt: -1 })
+      }
 
-      // If no country-specific match found, check for international/fallback rules or legacy default rules
+      // If no country-specific match found, fall back to domestic Pakistan / international rules
       if (deliveryCharges.length === 0) {
         deliveryCharges = await DeliveryCharge.find({
           isActive: true,
           $or: [
+            { country: { $regex: /^Pakistan$/i } },
+            { countryCode: "PK" },
             { isInternational: true },
             { country: "International" },
             { country: "All Other Countries" },

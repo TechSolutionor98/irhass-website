@@ -232,9 +232,9 @@ export default function DeliveryHandlingFee() {
     <div className="ml-64 p-8 min-h-screen bg-gray-50 space-y-6">
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-5">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Delivery | Handling Fee</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Payment Method Fees</h1>
           <p className="text-gray-500 mt-1">
-            Manage dynamic charges and fees per payment method, separately for each country
+            Optional extra fees per payment method. City-based delivery charges (e.g., Lahore vs Out of Lahore) are managed under List Delivery Charges.
           </p>
         </div>
 

@@ -4174,7 +4174,7 @@ const ProductDetails = () => {
                         <TranslatedText>Delivery</TranslatedText>
                       </h4>
                       <ul className="list-disc space-y-1 pl-4">
-                        <li><TranslatedText>Free shipping is available on all orders for a limited period.</TranslatedText></li>
+                        <li><TranslatedText>Delivery charges apply based on your delivery city and are calculated at checkout.</TranslatedText></li>
                         <li><TranslatedText>Standard delivery takes 2-4 business days across Pakistan.</TranslatedText></li>
                         <li><TranslatedText>Deliveries to remote areas may require an additional 1-2 business days.</TranslatedText></li>
                         <li><TranslatedText>Cash on delivery is available nationwide.</TranslatedText></li>

@@ -280,8 +280,8 @@ export const LEGAL_PAGES = {
       {
         title: "Charges",
         points: [
-          "Standard delivery is currently free on every order, nationwide.",
-          "Any charge that does apply is shown at checkout before you pay. You will never be asked for more on delivery than the total you agreed.",
+          "Delivery charges apply based on your delivery city and are calculated at checkout.",
+          "Any applicable delivery charge is shown at checkout before you pay. You will never be asked for more on delivery than the total you agreed.",
         ],
       },
       {
