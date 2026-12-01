@@ -1,25 +1,58 @@
-// VAT on this store is always *inside* the price a customer sees, so it is
-// extracted from a line total rather than added on top of it. Every invoice
-// column and every total comes through here, so a document can never show a
-// per-line VAT that disagrees with its own footer.
+// VAT on this store is controlled from Admin -> Tax (`/admin/tax`).
+//
+// MIRROR of `server/utils/vat.js` for checkout/cart calculations, plus invoice line
+// splitting utilities. When no tax is Active in Admin -> Tax, zero VAT is charged or shown.
 
-// Used only when a document records no rate of its own and none can be backed
-// out of what it stored -- almost always an older order. Zero: this store sells in
-// Pakistan and charges no VAT, so a document with no rate had none applied.
 export const DEFAULT_VAT_RATE = 0
+
+export const DEFAULT_VAT_SETTINGS = {
+  vatEnabled: false,
+  vatRate: 0,
+  vatMode: "exclusive",
+  vatLabel: "VAT",
+  taxType: "percentage",
+}
+
+const toNumber = (value, fallback = 0) => {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+const round2 = (value) => Math.round((toNumber(value, 0) + Number.EPSILON) * 100) / 100
+
+/**
+ * Convert an active Tax record from `/api/tax` (Admin -> Tax) into VAT settings.
+ * When no active Tax record exists (or rate <= 0), VAT is inactive (0%).
+ */
+export const resolveEffectiveVatFromTax = (taxDoc = null) => {
+  if (!taxDoc || taxDoc.isActive === false || taxDoc.isDeleted === true) {
+    return { ...DEFAULT_VAT_SETTINGS }
+  }
+
+  const rawRate = Number(taxDoc.rate)
+  const rate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : 0
+  if (rate <= 0) {
+    return { ...DEFAULT_VAT_SETTINGS }
+  }
+
+  const taxType = taxDoc.type === "fixed" ? "fixed" : "percentage"
+  const mode = taxDoc.vatMode === "inclusive" ? "inclusive" : "exclusive"
+  const label = String(taxDoc.name || "VAT").trim() || "VAT"
+
+  return {
+    vatEnabled: true,
+    vatRate: rate,
+    vatMode: taxType === "fixed" ? "exclusive" : mode,
+    vatLabel: label,
+    taxType,
+  }
+}
 
 /**
  * The VAT rate that applies to one order or quotation, as a percentage.
- *
- * A document created after the Tax/Vat field shipped carries its own rate, so
- * changing the rate on a quotation flows straight through to each line. Older
- * documents recorded only the split, so the rate is backed out of that; if even
- * that is missing, the store default stands in.
  */
 export const resolveVatRate = (order = {}) => {
   const stored = Number(order?.taxRate)
-  // A deliberate 0% has to survive, so this tests for a number rather than
-  // truthiness.
   if (Number.isFinite(stored) && stored >= 0) return stored
 
   const net = Number(order?.itemsPrice) || 0
@@ -31,9 +64,6 @@ export const resolveVatRate = (order = {}) => {
 
 /**
  * Split a VAT-inclusive amount into what the goods cost and the VAT inside it.
- *
- * net + vat === gross for any rate, so a column of nets and a column of VATs
- * always add back up to the column of totals.
  */
 export const splitVatInclusive = (grossAmount, rate) => {
   const gross = Number(grossAmount) || 0
@@ -48,10 +78,83 @@ export const splitVatInclusive = (grossAmount, rate) => {
 }
 
 /**
+ * Compute VAT and final total for a cart or order.
+ * Mirrors `server/utils/vat.js` exactly.
+ */
+export const computeOrderVat = ({
+  goodsSubtotal = 0,
+  discountsTotal = 0,
+  deliveryCharge = 0,
+  paymentChargesTotal = 0,
+  vatEnabled = false,
+  taxRate = 0,
+  vatMode = "exclusive",
+  taxType = "percentage",
+} = {}) => {
+  const goods = Math.max(0, toNumber(goodsSubtotal, 0))
+  const discounts = Math.max(0, toNumber(discountsTotal, 0))
+  const delivery = Math.max(0, toNumber(deliveryCharge, 0))
+  const fees = Math.max(0, toNumber(paymentChargesTotal, 0))
+
+  const goodsAfterDiscount = Math.max(0, goods - discounts)
+  const preVatBase = round2(goodsAfterDiscount + delivery + fees)
+
+  const rate = vatEnabled && Number.isFinite(Number(taxRate)) && Number(taxRate) > 0 ? Number(taxRate) : 0
+  const mode = vatMode === "inclusive" ? "inclusive" : "exclusive"
+
+  if (rate <= 0) {
+    return {
+      vatRate: 0,
+      vatMode: mode,
+      taxType,
+      addedVat: 0,
+      vatAmount: 0,
+      taxableBase: preVatBase,
+      total: preVatBase,
+    }
+  }
+
+  if (taxType === "fixed") {
+    const fixedTax = round2(rate)
+    return {
+      vatRate: fixedTax,
+      vatMode: "exclusive",
+      taxType: "fixed",
+      addedVat: fixedTax,
+      vatAmount: fixedTax,
+      taxableBase: preVatBase,
+      total: round2(preVatBase + fixedTax),
+    }
+  }
+
+  if (mode === "exclusive") {
+    const addedVat = round2((preVatBase * rate) / 100)
+    return {
+      vatRate: rate,
+      vatMode: "exclusive",
+      taxType: "percentage",
+      addedVat,
+      vatAmount: addedVat,
+      taxableBase: preVatBase,
+      total: round2(preVatBase + addedVat),
+    }
+  }
+
+  const goodsIncludedVat = round2(splitVatInclusive(goodsAfterDiscount, rate).vat)
+  const feesVat = round2(((delivery + fees) * rate) / 100)
+  return {
+    vatRate: rate,
+    vatMode: "inclusive",
+    taxType: "percentage",
+    addedVat: feesVat,
+    vatAmount: round2(goodsIncludedVat + feesVat),
+    taxableBase: preVatBase,
+    total: round2(preVatBase + feesVat),
+  }
+}
+
+/**
  * Per-line VAT split for a list of order items, plus the column totals.
- *
- * The totals are summed from the same per-line figures the invoice prints, so
- * the footer always matches what is above it.
  */
 export const splitItemsVat = (items = [], rate) => {
   const lines = (Array.isArray(items) ? items : []).map((item) => {

@@ -34,6 +34,7 @@ import PromoPopup from "../components/PromoPopup"
 
 import config from "../config/config"
 import { selectDeliveryMethod, resolveDeliveryCharge, isCitySpecificMethod, describeDeliveryBlock } from "../utils/deliveryCharge"
+import { DEFAULT_VAT_SETTINGS, resolveEffectiveVatFromTax, computeOrderVat } from "../utils/vat"
 import { useLoyalty } from "../context/LoyaltyContext"
 import LoyaltyEarnBadge from "../components/LoyaltyEarnBadge"
 import LoyaltyRedeemPanel from "../components/LoyaltyRedeemPanel"
@@ -218,16 +219,18 @@ const Cart = () => {
         console.error("Error fetching country delivery options:", err)
       }
     }
-    // Fetch tax
+    // Fetch active tax from Admin -> Tax
     const fetchTax = async () => {
       try {
         const { data } = await axios.get(`${config.API_URL}/api/tax`, {
           params: { countryCode: currentCountry?.code },
         })
-        // Use first active tax
-        if (data && data.length > 0) setTax(data[0])
+        const activeTax = Array.isArray(data) && data.length > 0 ? data[0] : null
+        setTax(activeTax)
+        setVatSettings(resolveEffectiveVatFromTax(activeTax))
       } catch (err) {
         console.error("Error fetching tax:", err)
+        setVatSettings(DEFAULT_VAT_SETTINGS)
       }
     }
     fetchDeliveryOptions()
@@ -275,8 +278,7 @@ const Cart = () => {
     removeBundleFromCart(bundleId)
   }
 
-  // Tax is included in prices, no separate calculation needed
-  const taxAmount = 0
+  const [vatSettings, setVatSettings] = useState(DEFAULT_VAT_SETTINGS)
 
   // Coupon logic. Takes the code so the coupons modal can apply one directly.
   const applyCouponCode = async (code) => {
@@ -499,9 +501,33 @@ const Cart = () => {
   const loyaltyEligibleAmount = Math.max(0, referralEligibleAmount - appliedReferralDiscount)
   const appliedLoyaltyDiscount = Math.min(loyaltyDiscount, loyaltyEligibleAmount)
 
-  const totalBeforeLoyalty =
-    cartTotals.totalCurrentPrice + protectionTotal + deliveryCharge + taxAmount - couponDiscount - appliedReferralDiscount
-  const totalWithDeliveryTaxCoupon = Math.max(0, totalBeforeLoyalty - appliedLoyaltyDiscount)
+  const vatCalc = useMemo(
+    () =>
+      computeOrderVat({
+        goodsSubtotal: cartTotals.totalCurrentPrice + protectionTotal,
+        discountsTotal: couponDiscount + appliedReferralDiscount + appliedLoyaltyDiscount,
+        deliveryCharge,
+        paymentChargesTotal: 0,
+        vatEnabled: vatSettings.vatEnabled,
+        taxRate: vatSettings.vatRate,
+        vatMode: vatSettings.vatMode,
+        taxType: vatSettings.taxType,
+      }),
+    [
+      cartTotals.totalCurrentPrice,
+      protectionTotal,
+      couponDiscount,
+      appliedReferralDiscount,
+      appliedLoyaltyDiscount,
+      deliveryCharge,
+      vatSettings.vatEnabled,
+      vatSettings.vatRate,
+      vatSettings.vatMode,
+      vatSettings.taxType,
+    ],
+  )
+
+  const totalWithDeliveryTaxCoupon = vatCalc.total
 
   const { isEnabled: loyaltyEnabled, formatPoints, balance: loyaltyBalance, pending: loyaltyPending } = useLoyalty()
 
@@ -950,6 +976,23 @@ const Cart = () => {
 
                   {appliedLoyaltyDiscount > 0 && (
                     <SummaryRow label={<TranslatedText>Grabian Points applied</TranslatedText>} value={`- ${formatPrice(appliedLoyaltyDiscount)}`} tone="text-green-600" />
+                  )}
+
+                  {vatCalc.vatRate > 0 && (
+                    <SummaryRow
+                      label={
+                        <span>
+                          {vatSettings.taxType === "fixed"
+                            ? vatSettings.vatLabel
+                            : `${vatSettings.vatLabel} (${vatCalc.vatRate}%${vatCalc.vatMode === "inclusive" ? " incl." : ""})`}
+                        </span>
+                      }
+                      value={
+                        vatCalc.vatMode === "inclusive"
+                          ? `${formatPrice(vatCalc.vatAmount)} (incl.)`
+                          : formatPrice(vatCalc.vatAmount)
+                      }
+                    />
                   )}
 
                 </div>

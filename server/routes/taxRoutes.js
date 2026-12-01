@@ -63,12 +63,13 @@ router.post(
   protect,
   admin,
   asyncHandler(async (req, res) => {
-    const { name, rate, type, description, isActive } = req.body
+    const { name, rate, type, description, isActive, vatMode } = req.body
 
     const tax = new Tax({
       name,
       rate,
       type,
+      vatMode: vatMode === "inclusive" ? "inclusive" : "exclusive",
       description,
       countryCode: normalizeCountryCode(req.body.countryCode),
       isActive: isActive !== undefined ? isActive : true,
@@ -91,12 +92,15 @@ router.put(
     const tax = await Tax.findById(req.params.id)
 
     if (tax) {
-      const { name, rate, type, description, isActive } = req.body
+      const { name, rate, type, description, isActive, vatMode } = req.body
 
       tax.name = name || tax.name
       tax.rate = rate !== undefined ? rate : tax.rate
       tax.type = type || tax.type
-      tax.description = description || tax.description
+      if (vatMode !== undefined) {
+        tax.vatMode = vatMode === "inclusive" ? "inclusive" : "exclusive"
+      }
+      tax.description = description !== undefined ? description : tax.description
       tax.isActive = isActive !== undefined ? isActive : tax.isActive
       if (req.body.countryCode !== undefined) {
         tax.countryCode = normalizeCountryCode(req.body.countryCode)

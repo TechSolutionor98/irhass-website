@@ -35,6 +35,20 @@ const settingsSchema = mongoose.Schema(
       type: Number,
       default: 0, // Percentage
     },
+    vatEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    vatMode: {
+      type: String,
+      enum: ["exclusive", "inclusive"],
+      default: "exclusive",
+    },
+    vatLabel: {
+      type: String,
+      default: "VAT",
+      trim: true,
+    },
     shippingRate: {
       type: Number,
       default: 200,

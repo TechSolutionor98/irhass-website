@@ -38,7 +38,9 @@ export function getInvoiceBreakdown(order = {}) {
   // charged on top of it -- adding it on top both overstated the VAT and made
   // the invoice disagree with its own total.
   const vatRate = resolveVatRate(order)
-  const derivedVat = subtotal > 0 ? Number(splitVatInclusive(subtotal, vatRate).vat.toFixed(2)) : 0
+  const vatMode = order?.vatMode === "inclusive" ? "inclusive" : order?.vatMode === "exclusive" ? "exclusive" : (tax > 0 ? "exclusive" : "inclusive")
+  const vatLabel = String(order?.vatLabel || "VAT").trim() || "VAT"
+  const derivedVat = subtotal > 0 && vatRate > 0 ? Number(splitVatInclusive(subtotal, vatRate).vat.toFixed(2)) : 0
   const vat = tax > 0 ? tax : derivedVat
 
   // A referral reward and redeemed points both come off the order the customer
@@ -50,9 +52,10 @@ export function getInvoiceBreakdown(order = {}) {
   const hasPaymentCharges = paymentCharges.length > 0
   const paymentChargesTotal = paymentCharges.reduce((sum, charge) => sum + (Number(charge.amount) || 0), 0)
 
+  const addedTaxForTotal = vatMode === "exclusive" && vat > 0 ? vat : 0
   const calculatedTotal = hasPaymentCharges
-    ? subtotal + shipping + paymentChargesTotal - couponDiscount - referralDiscount - loyaltyDiscount
-    : subtotal + shipping + codFee + codShippingFee - couponDiscount - referralDiscount - loyaltyDiscount
+    ? subtotal + shipping + paymentChargesTotal + addedTaxForTotal - couponDiscount - referralDiscount - loyaltyDiscount
+    : subtotal + shipping + codFee + codShippingFee + addedTaxForTotal - couponDiscount - referralDiscount - loyaltyDiscount
     
   const displayTotal = calculatedTotal > storedTotal ? calculatedTotal : storedTotal
 
@@ -61,6 +64,8 @@ export function getInvoiceBreakdown(order = {}) {
     shipping,
     tax: vat,
     vatRate,
+    vatMode,
+    vatLabel,
     total: displayTotal,
     manualDiscount,
     couponDiscount,

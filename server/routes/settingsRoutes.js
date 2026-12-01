@@ -42,9 +42,24 @@ router.put(
       settings = new Settings({})
     }
 
-    // Update settings fields
+    // Update allowed settings fields safely
+    if (req.body.vatEnabled !== undefined) {
+      settings.vatEnabled = Boolean(req.body.vatEnabled)
+    }
+    if (req.body.taxRate !== undefined) {
+      const parsedRate = Number(req.body.taxRate)
+      settings.taxRate = Number.isFinite(parsedRate) && parsedRate >= 0 ? Math.min(100, parsedRate) : 0
+    }
+    if (req.body.vatMode !== undefined && ["exclusive", "inclusive"].includes(req.body.vatMode)) {
+      settings.vatMode = req.body.vatMode
+    }
+    if (req.body.vatLabel !== undefined) {
+      settings.vatLabel = String(req.body.vatLabel || "VAT").trim() || "VAT"
+    }
+
+    const handledVatKeys = new Set(["updatedBy", "_id", "createdAt", "updatedAt", "__v", "vatEnabled", "taxRate", "vatMode", "vatLabel"])
     Object.keys(req.body).forEach((key) => {
-      if (key !== "updatedBy") {
+      if (!handledVatKeys.has(key)) {
         settings[key] = req.body[key]
       }
     })
@@ -53,7 +68,17 @@ router.put(
     const updatedSettings = await settings.save()
 
     // Log activity
-    await logActivity(req, "UPDATE", "SETTINGS", `Updated site settings`, updatedSettings._id, "Site Settings")
+    try {
+      await logActivity({
+        user: req.user,
+        action: "UPDATE",
+        module: "SETTINGS",
+        description: `Updated site settings`,
+        targetId: updatedSettings._id,
+        targetName: "Site Settings",
+        req,
+      })
+    } catch (e) {}
 
     // Invalidate settings cache
     await invalidateCache('settings')

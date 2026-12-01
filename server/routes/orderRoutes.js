@@ -16,6 +16,7 @@ import crypto from "crypto"
 import { resolveAppDiscountForOrder } from "../services/appDiscountService.js"
 import Country from "../models/countryModel.js"
 import Settings from "../models/settingsModel.js"
+import Tax from "../models/taxModel.js"
 import { resolveCountryPaymentMethods } from "./countryPaymentMethodRoutes.js"
 import { selectDeliveryMethod, describeDeliveryBlock } from "../utils/deliveryCharge.js"
 import { resolvePaymentCharges } from "../utils/paymentCharges.js"
@@ -111,10 +112,7 @@ const createAccountForGuest = async ({ email, name, phone, address }) => {
   }
 }
 
-// Mirrors DEFAULT_VAT_RATE in client/src/utils/vat.js: the rate an invoice falls back to
-// when a document records none of its own. Zero because this store sells in Pakistan
-// and quotes prices the customer pays as-is.
-const DEFAULT_VAT_RATE = 0
+import { resolveEffectiveVatFromTax, computeOrderVat } from "../utils/vat.js"
 import { sendMetaPurchase, readMetaAttribution } from "../utils/metaConversions.js"
 import {
   getReferralSettings,
@@ -875,27 +873,38 @@ router.post(
         })
       : { totalPoints: 0 }
 
-    const discountedTotal = Math.max(
-      0,
-      normalizedBaseTotal - finalDiscountAmount - referralDiscountAmount - loyaltyDiscountAmount,
-    )
+    // Resolve active tax rule from Admin -> Tax (`GET /api/tax?countryCode=...` logic)
+    const taxCountryCode = String(orderCountry?.code || countryCode || "").trim().toUpperCase()
+    const baseTaxFilter = { isActive: true, isDeleted: { $ne: true } }
+    let activeTaxDoc = null
+    if (taxCountryCode) {
+      activeTaxDoc = await Tax.findOne({ ...baseTaxFilter, countryCode: taxCountryCode })
+        .sort({ sortOrder: 1, name: 1 })
+        .lean()
+    }
+    if (!activeTaxDoc) {
+      activeTaxDoc = await Tax.findOne({
+        ...baseTaxFilter,
+        $or: [{ countryCode: "" }, { countryCode: { $exists: false } }, { countryCode: null }],
+      })
+        .sort({ sortOrder: 1, name: 1 })
+        .lean()
+    }
 
-    // Product prices already carry their VAT, but delivery and handling fees are held
-    // exclusive of it, so VAT on those two is worked out here and charged on top.
-    // The rate is read from Settings so the storefront (which reads the same public
-    // settings) and this calculation can never drift apart; DEFAULT_VAT_RATE stands in
-    // only when no rate has been configured, matching what the invoice assumes.
-    const storeSettings = await Settings.findOne({}).lean()
-    const configuredVatRate = Number(storeSettings?.taxRate)
-    // `>= 0`, not `> 0`: a rate deliberately configured as zero has to survive, and the
-    // old test quietly replaced it with the fallback rate.
-    const vatRate = Number.isFinite(configuredVatRate) && configuredVatRate >= 0 ? configuredVatRate : DEFAULT_VAT_RATE
-    const feesExcludingVat = normalizedShippingPrice + paymentChargesTotal
-    const feesVat = Number(((feesExcludingVat * vatRate) / 100).toFixed(2))
+    const vatSettings = resolveEffectiveVatFromTax(activeTaxDoc)
+    const vatResult = computeOrderVat({
+      goodsSubtotal: calculatedItemsPrice,
+      discountsTotal: finalDiscountAmount + referralDiscountAmount + loyaltyDiscountAmount,
+      deliveryCharge: normalizedShippingPrice,
+      paymentChargesTotal,
+      vatEnabled: vatSettings.vatEnabled,
+      taxRate: vatSettings.vatRate,
+      vatMode: vatSettings.vatMode,
+      taxType: vatSettings.taxType,
+    })
 
-    // Payment fees sit outside the discountable part of an order: a coupon
-    // reduces the goods, never the cost of paying on delivery or by instalment.
-    const normalizedTotalPrice = Number((discountedTotal + paymentChargesTotal + feesVat).toFixed(2))
+    const vatRate = vatResult.taxType === "fixed" ? 0 : vatResult.vatRate
+    const normalizedTotalPrice = vatResult.total
 
     const order = new Order({
       orderItems: verifiedOrderItems,
@@ -911,9 +920,10 @@ router.post(
       currencySymbol: currencySymbol || currency || orderCountry?.currencySymbol || orderCountry?.currencyCode || "PKR",
       itemsPrice: calculatedItemsPrice,
       shippingPrice: normalizedShippingPrice,
-      // Recorded so the invoice splits every line at the rate this order was priced at,
-      // rather than assuming the store default forever.
+      taxPrice: vatResult.vatAmount,
       taxRate: vatRate,
+      vatMode: vatSettings.vatEnabled ? vatSettings.vatMode : undefined,
+      vatLabel: vatSettings.vatLabel,
       discountAmount: finalDiscountAmount,
       appDiscountApplied: Boolean(appDiscountMeta && appliedAppDiscountAmount > 0),
       appDiscountId: appDiscountMeta?._id || null,

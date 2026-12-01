@@ -22,6 +22,10 @@ const InvoiceComponent = forwardRef(({ order, showStatus, isQuotation }, ref) =>
   const {
     subtotal,
     shipping,
+    tax,
+    vatRate,
+    vatMode,
+    vatLabel,
     couponCode,
     couponDiscount,
     referralDiscount,
@@ -95,7 +99,7 @@ const InvoiceComponent = forwardRef(({ order, showStatus, isQuotation }, ref) =>
           {/* Right Details (Simple, no box/border, matching left side) */}
           <div className="w-1/2 text-end p-2 max-w-xs ml-auto">
             <h2 className="text-2xl font-bold mb-1 text-black">
-              {isQuotation ? "QUOTATION" : "INVOICE"}
+              {isQuotation ? "QUOTATION" : tax > 0 && vatRate > 0 ? `${vatLabel.toUpperCase()} INVOICE` : "INVOICE"}
             </h2>
             <div className="text-lg font-semibold mb-1 text-black">
               {isQuotation ? "Quotation" : "Order"}: #{order?._id?.slice(-6)}
@@ -374,6 +378,17 @@ const InvoiceComponent = forwardRef(({ order, showStatus, isQuotation }, ref) =>
                   </div>
                 )}
               </>
+            )}
+
+            {tax > 0 && (
+              <div className="flex justify-between">
+                <span className="text-black">
+                  {vatLabel || "VAT"}{vatRate > 0 ? ` (${vatRate}%${vatMode === "inclusive" ? " incl." : ""})` : ""}:
+                </span>
+                <span className="text-black">
+                  {vatMode === "inclusive" ? `${formatPrice(tax)} (included)` : formatPrice(tax)}
+                </span>
+              </div>
             )}
           </div>
 

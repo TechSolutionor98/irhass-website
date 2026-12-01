@@ -16,7 +16,7 @@ import { useToast } from "../context/ToastContext"
 import { useReferral } from "../context/ReferralContext"
 import ReferralRewardModal from "../components/ReferralRewardModal"
 import { getProvincesForCountry } from "../utils/countryStates"
-import { DEFAULT_VAT_RATE } from "../utils/vat"
+import { DEFAULT_VAT_SETTINGS, resolveEffectiveVatFromTax, computeOrderVat } from "../utils/vat"
 import AddressAutocomplete from "../components/AddressAutocomplete"
 import {
   resolveDeliveryCharge,
@@ -336,16 +336,18 @@ const Checkout = () => {
     country: currentCountry?.name || "Pakistan",
   })
 
-  // Fetch tax and payment charges on mount
+  // Fetch active tax rule (controlled via Admin -> Tax) and payment charges on mount
   useEffect(() => {
     const fetchTax = async () => {
       try {
         const { data } = await axios.get(`${config.API_URL}/api/tax`, {
           params: { countryCode: currentCountry?.code },
         })
-        if (data && data.length > 0) setTax(data[0])
+        const activeTax = Array.isArray(data) && data.length > 0 ? data[0] : null
+        setTax(activeTax)
+        setVatSettings(resolveEffectiveVatFromTax(activeTax))
       } catch (err) {
-        // handle error
+        setVatSettings(DEFAULT_VAT_SETTINGS)
       }
     }
     fetchTax()
@@ -367,19 +369,6 @@ const Checkout = () => {
     }
     fetchPaymentCharges()
   }, [currentCountry?.code])
-
-  // The VAT rate charged on delivery/handling fees. Same source and same fallback as
-  // the server, so the amount shown here is the amount the order is created with.
-  useEffect(() => {
-    axios
-      .get(`${config.API_URL}/api/settings`)
-      .then(({ data }) => {
-        const rate = Number(data?.taxRate)
-        // `>= 0`, matching the server: a configured zero is a real rate, not a missing one.
-        setStoreVatRate(Number.isFinite(rate) && rate >= 0 ? rate : DEFAULT_VAT_RATE)
-      })
-      .catch(() => setStoreVatRate(DEFAULT_VAT_RATE))
-  }, [])
 
   // Fetch country-specific delivery options when country changes or on mount
   useEffect(() => {
@@ -438,9 +427,8 @@ const Checkout = () => {
   const [showAddressList, setShowAddressList] = useState(false)
   // The item pending removal from the review list, shown in a confirmation modal.
   const [itemToDelete, setItemToDelete] = useState(null)
-  // The store's VAT rate, used to charge VAT on delivery and handling fees. Read from
-  // the same public settings the order endpoint uses so both totals agree.
-  const [storeVatRate, setStoreVatRate] = useState(DEFAULT_VAT_RATE)
+  // Storewide optional VAT configuration (default: Inactive / 0%).
+  const [vatSettings, setVatSettings] = useState(DEFAULT_VAT_SETTINGS)
   // "Use Grabian Points" modal, opened from the payment section.
   const [showPointsModal, setShowPointsModal] = useState(false)
   // "Use Referral Discount" modal, opened from the payment section.
@@ -665,25 +653,36 @@ const Checkout = () => {
   const blockReferral = !referralApplied && (couponApplied || pointsApplied)
   const blockPoints = !pointsApplied && (couponApplied || referralApplied)
 
-  // Product prices already carry their VAT, but delivery and handling fees are held
-  // exclusive of it, so VAT on those two is added on top. The rate comes from the same
-  // public settings the order endpoint reads, so this total and the one the server
-  // recalculates can never disagree -- a mismatch would charge the card a different
-  // amount from the order it is paying for.
-  const feesExcludingVat = deliveryCharge + paymentChargesTotal
-  const feesVat = Number(((feesExcludingVat * storeVatRate) / 100).toFixed(2))
-
-  const finalTotal = Math.max(
-    0,
-    cartTotals.totalOfferPrice +
-      protectionTotal +
-      deliveryCharge +
-      paymentChargesTotal +
-      feesVat -
-      couponDiscount -
-      appliedReferralDiscount -
+  // Compute VAT using shared rule (mirrors server/utils/vat.js).
+  // When VAT is Inactive, addedVat and vatAmount are 0.
+  const vatCalc = useMemo(
+    () =>
+      computeOrderVat({
+        goodsSubtotal: cartTotals.totalOfferPrice + protectionTotal,
+        discountsTotal: couponDiscount + appliedReferralDiscount + appliedLoyaltyDiscount,
+        deliveryCharge,
+        paymentChargesTotal,
+        vatEnabled: vatSettings.vatEnabled,
+        taxRate: vatSettings.vatRate,
+        vatMode: vatSettings.vatMode,
+        taxType: vatSettings.taxType,
+      }),
+    [
+      cartTotals.totalOfferPrice,
+      protectionTotal,
+      couponDiscount,
+      appliedReferralDiscount,
       appliedLoyaltyDiscount,
+      deliveryCharge,
+      paymentChargesTotal,
+      vatSettings.vatEnabled,
+      vatSettings.vatRate,
+      vatSettings.vatMode,
+      vatSettings.taxType,
+    ],
   )
+
+  const finalTotal = vatCalc.total
 
   // Coupon logic. Takes the code so the coupons modal can apply one directly.
   const applyCouponCode = async (code) => {
@@ -843,7 +842,7 @@ const Checkout = () => {
         currency: "PKR",
       },
       tax_amount: {
-        amount: 0, // VAT is included in prices
+        amount: vatCalc.addedVat,
         currency: "PKR",
       },
       order_reference_id: `ORDER_${Date.now()}`,
@@ -931,7 +930,7 @@ const Checkout = () => {
           zip: formData.zipCode,
         },
         order: {
-          tax_amount: taxAmount.toString(),
+          tax_amount: vatCalc.addedVat.toString(),
           shipping_amount: deliveryCharge.toString(),
           discount_amount: "0.00",
           updated_at: new Date().toISOString(),
@@ -1085,6 +1084,10 @@ const Checkout = () => {
         loyaltyPointsRedeemed: loyaltyPointsToRedeem,
         shippingPrice: deliveryCharge,
         deliveryChargeId: deliveryType === "home" ? (fallbackDelivery?._id || undefined) : undefined,
+        taxPrice: vatCalc.vatAmount,
+        taxRate: vatCalc.taxType === "fixed" ? 0 : vatCalc.vatRate,
+        vatMode: vatCalc.vatRate > 0 ? vatSettings.vatMode : undefined,
+        vatLabel: vatSettings.vatLabel,
         totalPrice: finalTotal,
         deliveryType: deliveryType,
         paymentMethod: actualPaymentMethod, // Use actual payment method (card for tabby)
@@ -1176,7 +1179,7 @@ const Checkout = () => {
               zip: formData.zipCode || "00000",
             },
             order: {
-              tax_amount: taxAmount === "included" ? "0.00" : Number(taxAmount).toFixed(2),
+              tax_amount: Number(vatCalc.addedVat).toFixed(2),
               shipping_amount: Number(deliveryCharge).toFixed(2),
               discount_amount: "0.00",
               updated_at: new Date().toISOString(),
@@ -1238,7 +1241,7 @@ const Checkout = () => {
             currency: "PKR",
           },
           tax_amount: {
-            amount: 0, // VAT is included in prices
+            amount: vatCalc.addedVat,
             currency: "PKR",
           },
           order_reference_id: orderId,
@@ -1498,6 +1501,10 @@ const Checkout = () => {
         loyaltyPointsRedeemed: loyaltyPointsToRedeem,
         shippingPrice: deliveryCharge, // Include delivery charge
         deliveryChargeId: deliveryType === "home" ? (fallbackDelivery?._id || undefined) : undefined,
+        taxPrice: vatCalc.vatAmount,
+        taxRate: vatCalc.taxType === "fixed" ? 0 : vatCalc.vatRate,
+        vatMode: vatCalc.vatRate > 0 ? vatSettings.vatMode : undefined,
+        vatLabel: vatSettings.vatLabel,
         totalPrice: finalTotal, // Include delivery charge + COD fees
         deliveryType: deliveryType,
         paymentMethod: selectedPaymentMethod,
@@ -1563,7 +1570,7 @@ const Checkout = () => {
           items: cartItems,
           paymentMethod: "cod",
           shipping: deliveryCharge,
-          tax: 0, // VAT is included in the prices
+          tax: vatCalc.vatAmount,
           coupon: coupon?.code || null,
           currency: currentCountry?.currencyCode || "PKR",
         })
@@ -3806,6 +3813,21 @@ const Checkout = () => {
                   <div className="flex justify-between text-sm text-green-600">
                     <span><TranslatedText>Points applied</TranslatedText></span>
                     <span>- {formatPrice(appliedLoyaltyDiscount)}</span>
+                  </div>
+                )}
+
+                {vatCalc.vatRate > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">
+                      {vatSettings.taxType === "fixed"
+                        ? vatSettings.vatLabel
+                        : `${vatSettings.vatLabel} (${vatCalc.vatRate}%${vatCalc.vatMode === "inclusive" ? " incl." : ""})`}
+                    </span>
+                    <span className="text-black font-medium">
+                      {vatCalc.vatMode === "inclusive"
+                        ? `${formatPrice(vatCalc.vatAmount)} (incl.)`
+                        : formatPrice(vatCalc.vatAmount)}
+                    </span>
                   </div>
                 )}
 

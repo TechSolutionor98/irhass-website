@@ -777,8 +777,14 @@ const UserOrders = () => {
                                 </div>
                                 {selectedOrder.taxPrice > 0 && (
                                   <div className="flex justify-between text-gray-600">
-                                    <span>Tax</span>
-                                    <span className="font-medium text-gray-900">{getOrderCurrencySymbol(selectedOrder)} {(selectedOrder.taxPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    <span>
+                                      {selectedOrder.vatLabel || "Tax"}
+                                      {selectedOrder.taxRate > 0 ? ` (${selectedOrder.taxRate}%${selectedOrder.vatMode === "inclusive" ? " incl." : ""})` : ""}
+                                    </span>
+                                    <span className="font-medium text-gray-900">
+                                      {getOrderCurrencySymbol(selectedOrder)} {(selectedOrder.taxPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                      {selectedOrder.vatMode === "inclusive" ? " (incl.)" : ""}
+                                    </span>
                                   </div>
                                 )}
                                 {selectedOrder.discountAmount > 0 && (

@@ -27,6 +27,15 @@ const orderSchema = mongoose.Schema(
       type: Number,
       default: undefined,
     },
+    vatMode: {
+      type: String,
+      enum: ["exclusive", "inclusive"],
+      default: undefined,
+    },
+    vatLabel: {
+      type: String,
+      default: "VAT",
+    },
     // Whether the printed document carries our bank details. Chosen per document on
     // the Create Order/Quotation screen, because a cash sale should not advertise a
     // transfer account.

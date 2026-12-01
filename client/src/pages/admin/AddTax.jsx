@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useToast } from "../../context/ToastContext"
 import AdminSidebar from "../../components/admin/AdminSidebar"
+import config from "../../config/config"
 
 const AddTax = () => {
   const navigate = useNavigate()
@@ -12,6 +13,7 @@ const AddTax = () => {
     name: "",
     rate: "",
     type: "percentage",
+    vatMode: "exclusive",
     description: "",
     status: "active",
   })
@@ -30,14 +32,21 @@ const AddTax = () => {
     setLoading(true)
 
     try {
-      const token = localStorage.getItem("adminToken")
-      const response = await fetch("/api/taxes", {
+      const token = localStorage.getItem("adminToken") || localStorage.getItem("token") || localStorage.getItem("authToken")
+      const response = await fetch(`${config.API_URL}/api/tax`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          name: formData.name,
+          rate: Number(formData.rate),
+          type: formData.type,
+          vatMode: formData.vatMode,
+          description: formData.description,
+          isActive: formData.status === "active",
+        }),
       })
 
       if (response.ok) {
@@ -119,6 +128,21 @@ const AddTax = () => {
                     </select>
                   </div>
 
+                  {formData.type === "percentage" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Calculation Mode</label>
+                      <select
+                        name="vatMode"
+                        value={formData.vatMode}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="exclusive">Exclusive (Added at Checkout)</option>
+                        <option value="inclusive">Inclusive (Inside Product Price)</option>
+                      </select>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
                     <select
@@ -157,7 +181,7 @@ const AddTax = () => {
                         {formData.type === "percentage" ? "%" : " (Fixed)"}
                       </p>
                       <p className="mt-1">
-                        Example: On ₹1000 product = ₹
+                        Example: On Rs 1000 product = Rs{" "}
                         {formData.type === "percentage"
                           ? ((1000 * Number.parseFloat(formData.rate || 0)) / 100).toFixed(2)
                           : Number.parseFloat(formData.rate || 0).toFixed(2)}{" "}

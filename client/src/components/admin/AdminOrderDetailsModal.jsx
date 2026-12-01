@@ -657,6 +657,19 @@ const AdminOrderDetailsModal = ({ isOpen, order: initialOrder, onClose, onUpdate
                     </div>
                   </div>
                 )}
+                {selectedTotals.tax > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">
+                      {selectedTotals.vatLabel || "VAT"}
+                      {selectedTotals.vatRate > 0 ? ` (${selectedTotals.vatRate}%${selectedTotals.vatMode === "inclusive" ? " incl." : ""})` : ""}:
+                    </span>
+                    <span className="text-gray-900">
+                      {selectedTotals.vatMode === "inclusive"
+                        ? `${formatPrice(selectedTotals.tax)} (included)`
+                        : formatPrice(selectedTotals.tax)}
+                    </span>
+                  </div>
+                )}
                 <div className="border-t pt-2 flex justify-between">
                   <span className="text-lg font-semibold text-gray-900">Total:</span>
                   <span className="text-lg font-bold text-lime-600">

@@ -18,6 +18,11 @@ const taxSchema = mongoose.Schema(
       enum: ["percentage", "fixed"],
       default: "percentage",
     },
+    vatMode: {
+      type: String,
+      enum: ["exclusive", "inclusive"],
+      default: "exclusive",
+    },
     description: {
       type: String,
       trim: true,

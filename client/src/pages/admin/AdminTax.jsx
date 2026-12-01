@@ -22,6 +22,7 @@ const AdminTax = () => {
     name: "",
     rate: "",
     type: "percentage",
+    vatMode: "exclusive",
     description: "",
     countryCode: "",
     isActive: true,
@@ -84,7 +85,7 @@ const AdminTax = () => {
   const handleSubmit = async (e) => {
     e.preventDefault()
     try {
-      const token = localStorage.getItem("adminToken")
+      const token = localStorage.getItem("adminToken") || localStorage.getItem("token") || localStorage.getItem("authToken")
       if (editingTax) {
         await apiRequest(`/api/tax/${editingTax._id}`, {
           method: "PUT",
@@ -107,6 +108,7 @@ const AdminTax = () => {
         name: "",
         rate: "",
         type: "percentage",
+        vatMode: "exclusive",
         description: "",
         countryCode: "",
         isActive: true,
@@ -123,6 +125,7 @@ const AdminTax = () => {
       name: tax.name,
       rate: tax.rate,
       type: tax.type,
+      vatMode: tax.vatMode || "exclusive",
       description: tax.description || "",
       countryCode: tax.countryCode || "",
       isActive: tax.isActive,
@@ -133,7 +136,7 @@ const AdminTax = () => {
   const handleDelete = async (taxId) => {
     if (window.confirm("Are you sure you want to delete this tax?")) {
       try {
-        const token = localStorage.getItem("adminToken")
+        const token = localStorage.getItem("adminToken") || localStorage.getItem("token") || localStorage.getItem("authToken")
         await apiRequest(`/api/tax/${taxId}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
@@ -192,6 +195,7 @@ const AdminTax = () => {
       name: "",
       rate: "",
       type: "percentage",
+      vatMode: "exclusive",
       description: "",
       countryCode: "",
       isActive: true,
@@ -205,7 +209,12 @@ const AdminTax = () => {
       <div className="ml-64 min-h-screen">
         <div className="p-8">
           <div className="flex justify-between items-center mb-8">
-            <h1 className="text-2xl font-bold text-gray-900">Tax</h1>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">Tax</h1>
+              <p className="text-xs text-gray-500 mt-1">
+                Active tax rules here apply automatically on Cart, Checkout, Orders &amp; Invoices. Toggle Inactive to turn VAT off.
+              </p>
+            </div>
             <button
               onClick={() => setShowForm(true)}
               className="bg-lime-400 text-black font-medium py-2 px-4 rounded-md flex items-center"
@@ -260,6 +269,20 @@ const AdminTax = () => {
                       <option value="fixed">Fixed Amount</option>
                     </select>
                   </div>
+
+                  {formData.type === "percentage" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Calculation Mode</label>
+                      <select
+                        value={formData.vatMode}
+                        onChange={(e) => setFormData({ ...formData, vatMode: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="exclusive">Exclusive (Added at Checkout)</option>
+                        <option value="inclusive">Inclusive (Inside Product Price)</option>
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
@@ -376,7 +399,7 @@ const AdminTax = () => {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800 capitalize">
-                              {tax.type}
+                              {tax.type}{tax.type === "percentage" ? ` (${tax.vatMode || "exclusive"})` : ""}
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
