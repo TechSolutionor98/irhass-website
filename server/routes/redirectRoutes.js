@@ -3,6 +3,7 @@ import asyncHandler from "express-async-handler"
 import Redirect from "../models/redirectModel.js"
 import { protect, admin } from "../middleware/authMiddleware.js"
 import { requireSeoUnlock } from "../middleware/seoUnlockMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 
 const router = express.Router()
 
@@ -11,6 +12,7 @@ const router = express.Router()
 // @access  Public
 router.get(
   "/check",
+  cacheMiddleware("redirects", { ttl: 300, keyPrefix: "check" }),
   asyncHandler(async (req, res) => {
     let { path } = req.query
 
@@ -35,6 +37,8 @@ router.get(
       redirectFrom: path.toLowerCase(),
       status: "Active",
     })
+      .select("redirectTo redirectType")
+      .lean()
 
     if (redirect) {
       return res.json({

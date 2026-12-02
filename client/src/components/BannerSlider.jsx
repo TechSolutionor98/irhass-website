@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Link } from "react-router-dom"
-import { getFullImageUrl } from "../utils/imageUtils"
+import { getFullImageUrl, getResponsiveImageProps } from "../utils/imageUtils"
 import { useLanguage } from "../context/LanguageContext"
 
 const debugHeroBanners = (...args) => {
@@ -12,25 +12,13 @@ const debugHeroBanners = (...args) => {
   }
 }
 
-const normalizeBannerDisplayUrl = (imageUrl) => {
-  const fullUrl = getFullImageUrl(imageUrl)
-  if (!fullUrl) return ""
-
-  // Remove image-resizing query params if an optimized URL was stored previously.
-  try {
-    const urlObj = new URL(fullUrl)
-    ;["w", "h", "q", "fmt"].forEach((param) => urlObj.searchParams.delete(param))
-    let normalized = urlObj.toString()
-
-    // Strip Cloudinary transformation segment like /upload/f_auto,q_68,w_1360/
-    if (normalized.includes("res.cloudinary.com") && normalized.includes("/upload/")) {
-      normalized = normalized.replace(/\/upload\/(?:[a-z]{1,4}_[^/]+\/)+(?=(?:v\d+\/|[^/]+))/i, "/upload/")
-    }
-    return normalized
-  } catch {
-    return fullUrl
-  }
-}
+const getOptimizedBannerImageProps = (imageUrl) =>
+  getResponsiveImageProps(imageUrl, {
+    widths: [640, 960, 1440],
+    baseWidth: 1440,
+    quality: 80,
+    sizes: "100vw",
+  })
 
 const BannerSlider = ({ banners }) => {
   const { getLocalizedPath } = useLanguage()
@@ -98,7 +86,8 @@ const BannerSlider = ({ banners }) => {
   // goes from empty to filled, which is exactly what happens on first load.
   const currentBanner = banners && banners.length ? banners[currentSlide] || banners[0] : null
   // A banner with no image shows nothing. It is never swapped for a sample.
-  const currentBannerImage = currentBanner ? normalizeBannerDisplayUrl(currentBanner.image) || "" : ""
+  const currentBannerImageProps = currentBanner ? getOptimizedBannerImageProps(currentBanner.image) : { src: "" }
+  const currentBannerImage = currentBannerImageProps.src || ""
 
   useEffect(() => {
     if (!currentBanner) return
@@ -131,11 +120,21 @@ const BannerSlider = ({ banners }) => {
         {currentBannerImage ? (
           <img
             src={currentBannerImage}
+            srcSet={currentBannerImageProps.srcSet}
+            sizes={currentBannerImageProps.sizes}
             alt={currentBanner?.title || "Banner"}
             fetchPriority="high"
             loading="eager"
             width="1600"
             height="620"
+            onError={(e) => {
+              const img = e.currentTarget
+              if (!img.dataset.retryOriginal && currentBanner?.image) {
+                img.dataset.retryOriginal = "1"
+                img.removeAttribute("srcset")
+                img.src = getFullImageUrl(currentBanner.image)
+              }
+            }}
             className="block w-full h-full bg-cover"
           />
         ) : null}

@@ -485,6 +485,14 @@ orderSchema.post("init", function (doc) {
   }
 })
 
+orderSchema.index({ documentType: 1, sourceQuotationId: 1, status: 1, createdAt: -1 }, { background: true })
+orderSchema.index({ documentType: 1, status: 1, createdAt: -1 }, { background: true })
+orderSchema.index({ createdAt: -1 }, { background: true })
+orderSchema.index({ user: 1, createdAt: -1 }, { background: true })
+orderSchema.index({ trackingId: 1 }, { background: true })
+orderSchema.index({ "courier.trackingNumber": 1 }, { background: true })
+orderSchema.index({ "shippingAddress.email": 1 }, { background: true })
+
 const Order = mongoose.model("Order", orderSchema)
 
 export default Order

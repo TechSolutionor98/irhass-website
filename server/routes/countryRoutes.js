@@ -3,6 +3,7 @@ import asyncHandler from "express-async-handler"
 import Country from "../models/countryModel.js"
 import { protect, admin } from "../middleware/authMiddleware.js"
 import { logActivity } from "../middleware/permissionMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 import { updateLiveExchangeRates } from "../services/exchangeRateService.js"
 
 const router = express.Router()
@@ -121,6 +122,7 @@ export const seedDefaultCountries = async () => {
 // @access  Public
 router.get(
   "/public",
+  cacheMiddleware("settings", { ttl: 300, keyPrefix: "countries-public" }),
   asyncHandler(async (req, res) => {
     await seedDefaultCountries()
     const countries = await Country.find({ isActive: true }).sort({ sortOrder: 1, name: 1 })

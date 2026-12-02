@@ -22,6 +22,7 @@ const CATEGORY_CHAIN = [
 ]
 
 const LOYALTY_SETTINGS_CACHE_KEY = "loyalty-settings-cache"
+const LOYALTY_SETTINGS_TTL_MS = 3 * 60 * 1000
 
 const readCachedLoyalty = () => {
   try {
@@ -70,13 +71,24 @@ export const LoyaltyProvider = ({ children }) => {
   const [pending, setPending] = useState(0)
   const [loadingBalance, setLoadingBalance] = useState(false)
 
-  // Programme configuration is public and changes rarely, so it is fetched once per load.
-  const fetchSettings = useCallback(async () => {
+  const isInternalRoute = () =>
+    typeof window !== "undefined" &&
+    /^\/(admin|superadmin|irhaasadmin|irhaassuperadmin)(\/|$)/i.test(window.location.pathname || "")
+
+  // Programme configuration is public and changes rarely, so it is cached briefly across reloads.
+  const fetchSettings = useCallback(async ({ force = false } = {}) => {
+    if (isInternalRoute()) return
+    if (!force && initialCached?.savedAt && Date.now() - initialCached.savedAt < LOYALTY_SETTINGS_TTL_MS) {
+      return
+    }
     try {
       const { data } = await axios.get(`${config.API_URL}/api/loyalty/settings`)
       if (data) {
         try {
-          localStorage.setItem(LOYALTY_SETTINGS_CACHE_KEY, JSON.stringify(data))
+          localStorage.setItem(
+            LOYALTY_SETTINGS_CACHE_KEY,
+            JSON.stringify({ ...data, savedAt: Date.now() }),
+          )
         } catch {}
       }
       setSettings(data?.settings || { isEnabled: false })

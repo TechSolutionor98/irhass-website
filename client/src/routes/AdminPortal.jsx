@@ -6,53 +6,53 @@ import AdminRoute from "../components/AdminRoute"
 import AdminHeader from "../components/admin/AdminHeader"
 import AdminSidebar from "../components/admin/AdminSidebar"
 
-import NotFound from "../pages/NotFound"
+const NotFound = lazyWithRetry(() => import("../pages/NotFound"))
 const CreateOrder = lazyWithRetry(() => import("../pages/admin/CreateOrder"))
-import ActivityLogs from "../pages/admin/ActivityLogs"
-import AddBannerCard from "../pages/admin/AddBannerCard"
+const ActivityLogs = lazyWithRetry(() => import("../pages/admin/ActivityLogs"))
+const AddBannerCard = lazyWithRetry(() => import("../pages/admin/AddBannerCard"))
 const AddBlog = lazyWithRetry(() => import("../pages/admin/AddBlog"))
-import AddBlogBrand from "../pages/admin/AddBlogBrand"
-import AddBlogCategory from "../pages/admin/AddBlogCategory"
-import AddBlogTopic from "../pages/admin/AddBlogTopic"
-import AddBrand from "../pages/admin/AddBrand"
+const AddBlogBrand = lazyWithRetry(() => import("../pages/admin/AddBlogBrand"))
+const AddBlogCategory = lazyWithRetry(() => import("../pages/admin/AddBlogCategory"))
+const AddBlogTopic = lazyWithRetry(() => import("../pages/admin/AddBlogTopic"))
+const AddBrand = lazyWithRetry(() => import("../pages/admin/AddBrand"))
 const AddBulkProducts = lazyWithRetry(() => import("../pages/admin/AddBulkProducts"))
-import AddCategory from "../pages/admin/AddCategory"
-import AddColor from "../pages/admin/AddColor"
-import AddDeliveryCharge from "../pages/admin/AddDeliveryCharge"
-import AddHomeSection from "../pages/admin/AddHomeSection"
-import AddOfferBrand from "../pages/admin/AddOfferBrand"
-import AddOfferCategory from "../pages/admin/AddOfferCategory"
-import AddOfferPage from "../pages/admin/AddOfferPage"
-import AddOfferProduct from "../pages/admin/AddOfferProduct"
+const AddCategory = lazyWithRetry(() => import("../pages/admin/AddCategory"))
+const AddColor = lazyWithRetry(() => import("../pages/admin/AddColor"))
+const AddDeliveryCharge = lazyWithRetry(() => import("../pages/admin/AddDeliveryCharge"))
+const AddHomeSection = lazyWithRetry(() => import("../pages/admin/AddHomeSection"))
+const AddOfferBrand = lazyWithRetry(() => import("../pages/admin/AddOfferBrand"))
+const AddOfferCategory = lazyWithRetry(() => import("../pages/admin/AddOfferCategory"))
+const AddOfferPage = lazyWithRetry(() => import("../pages/admin/AddOfferPage"))
+const AddOfferProduct = lazyWithRetry(() => import("../pages/admin/AddOfferProduct"))
 const AddProduct = lazyWithRetry(() => import("../pages/admin/AddProduct"))
-import AddSize from "../pages/admin/AddSize"
-import AddSubCategory from "../pages/admin/AddSubCategory"
-import AddTax from "../pages/admin/AddTax"
-import AddUnit from "../pages/admin/AddUnit"
-import AddVolume from "../pages/admin/AddVolume"
-import AddWarranty from "../pages/admin/AddWarranty"
-import AdminBannerCards from "../pages/admin/AdminBannerCards"
-import AdminBanners from "../pages/admin/AdminBanners"
+const AddSize = lazyWithRetry(() => import("../pages/admin/AddSize"))
+const AddSubCategory = lazyWithRetry(() => import("../pages/admin/AddSubCategory"))
+const AddTax = lazyWithRetry(() => import("../pages/admin/AddTax"))
+const AddUnit = lazyWithRetry(() => import("../pages/admin/AddUnit"))
+const AddVolume = lazyWithRetry(() => import("../pages/admin/AddVolume"))
+const AddWarranty = lazyWithRetry(() => import("../pages/admin/AddWarranty"))
+const AdminBannerCards = lazyWithRetry(() => import("../pages/admin/AdminBannerCards"))
+const AdminBanners = lazyWithRetry(() => import("../pages/admin/AdminBanners"))
 const AdminBlogs = lazyWithRetry(() => import("../pages/admin/AdminBlogs"))
-import AdminBrands from "../pages/admin/AdminBrands"
-import AdminBulkPurchase from "../pages/admin/AdminBulkPurchase"
-import AdminCategories from "../pages/admin/AdminCategories"
-import AdminCategorySlider from "../pages/admin/AdminCategorySlider"
-import AdminColors from "../pages/admin/AdminColors"
+const AdminBrands = lazyWithRetry(() => import("../pages/admin/AdminBrands"))
+const AdminBulkPurchase = lazyWithRetry(() => import("../pages/admin/AdminBulkPurchase"))
+const AdminCategories = lazyWithRetry(() => import("../pages/admin/AdminCategories"))
+const AdminCategorySlider = lazyWithRetry(() => import("../pages/admin/AdminCategorySlider"))
+const AdminColors = lazyWithRetry(() => import("../pages/admin/AdminColors"))
 const AdminDashboard = lazyWithRetry(() => import("../pages/admin/AdminDashboard"))
-import AdminDeliveryCharges from "../pages/admin/AdminDeliveryCharges"
+const AdminDeliveryCharges = lazyWithRetry(() => import("../pages/admin/AdminDeliveryCharges"))
 const AdminEmailTemplates = lazyWithRetry(() => import("../pages/admin/AdminEmailTemplates"))
 const EmailDesigns = lazyWithRetry(() => import("../pages/admin/EmailDesigns"))
 const EmailBuilder = lazyWithRetry(() => import("../pages/admin/EmailBuilder"))
 const BulkMails = lazyWithRetry(() => import("../pages/admin/BulkMails"))
-import AdminManagement from "../pages/admin/AdminManagement"
-import AdminNewsletter from "../pages/admin/AdminNewsletter"
+const AdminManagement = lazyWithRetry(() => import("../pages/admin/AdminManagement"))
+const AdminNewsletter = lazyWithRetry(() => import("../pages/admin/AdminNewsletter"))
 const AdminProducts = lazyWithRetry(() => import("../pages/admin/AdminProducts"))
 const Inventory = lazyWithRetry(() => import("../pages/admin/Inventory"))
-import CreateLabels from "../pages/admin/CreateLabels"
-import AdminProductOptionManager from "../pages/admin/AdminProductOptionManager"
-import AdminRequestCallbacks from "../pages/admin/AdminRequestCallbacks"
-import AdminNotifyMe from "../pages/admin/AdminNotifyMe"
+const CreateLabels = lazyWithRetry(() => import("../pages/admin/CreateLabels"))
+const AdminProductOptionManager = lazyWithRetry(() => import("../pages/admin/AdminProductOptionManager"))
+const AdminRequestCallbacks = lazyWithRetry(() => import("../pages/admin/AdminRequestCallbacks"))
+const AdminNotifyMe = lazyWithRetry(() => import("../pages/admin/AdminNotifyMe"))
 const AdminReviews = lazyWithRetry(() => import("../pages/admin/AdminReviews"))
 const AdminReviewsApproved = lazyWithRetry(() => import("../pages/admin/AdminReviewsApproved"))
 const AdminReviewsPending = lazyWithRetry(() => import("../pages/admin/AdminReviewsPending"))
@@ -60,63 +60,63 @@ const AdminReviewsRejected = lazyWithRetry(() => import("../pages/admin/AdminRev
 const AdminPageSEOManager = lazyWithRetry(() => import("../pages/admin/AdminPageSEOManager"))
 const AdminHomePageSEO = lazyWithRetry(() => import("../pages/admin/AdminHomePageSEO"))
 const AdminSEOSettings = lazyWithRetry(() => import("../pages/admin/AdminSEOSettings"))
-import AdminBingIndexer from "../pages/admin/AdminBingIndexer"
-import AdminArabicConversion from "../pages/admin/AdminArabicConversion"
-import AdminCountryManager from "../pages/admin/AdminCountryManager"
-import AdminSettings from "../pages/admin/AdminSettings"
-import AdminThemeSettings from "../pages/admin/AdminThemeSettings"
-import AdminSizes from "../pages/admin/AdminSizes"
-import AdminSubCategories from "../pages/admin/AdminSubCategories"
-import AdminSubCategories2 from "../pages/admin/AdminSubCategories2"
-import AdminSubCategories3 from "../pages/admin/AdminSubCategories3"
-import AdminSubCategories4 from "../pages/admin/AdminSubCategories4"
-import AdminTax from "../pages/admin/AdminTax"
-import AdminUnits from "../pages/admin/AdminUnits"
-import AdminUsers from "../pages/admin/AdminUsers"
-import AdminVolumes from "../pages/admin/AdminVolumes"
-import AdminWarranty from "../pages/admin/AdminWarranty"
-import AllCoupons from "../pages/admin/AllCoupons"
-import AppDiscountSettings from "../pages/admin/AppDiscountSettings"
-import AdminLoyaltySettings from "../pages/admin/AdminLoyaltySettings"
-import AdminLoyaltyTypes from "../pages/admin/AdminLoyaltyTypes"
-import AdminLoyaltyRules from "../pages/admin/AdminLoyaltyRules"
-import AdminLoyaltyCustomers from "../pages/admin/AdminLoyaltyCustomers"
-import AdminReferralSettings from "../pages/admin/AdminReferralSettings"
-import AdminReferralTypes from "../pages/admin/AdminReferralTypes"
-import AdminReferrals from "../pages/admin/AdminReferrals"
-import AdminPushNotifications from "../pages/admin/AdminPushNotifications"
-import AppDiscountForm from "../pages/admin/AppDiscountForm"
-import PopupSettings from "../pages/admin/PopupSettings"
-import PopupForm from "../pages/admin/PopupForm"
-import BlogBrands from "../pages/admin/BlogBrands"
-import BlogCategories from "../pages/admin/BlogCategories"
-import BlogDashboard from "../pages/admin/BlogDashboard"
-import BlogRating from "../pages/admin/BlogRating"
-import BlogTopics from "../pages/admin/BlogTopics"
-import BuyerProtectionAdmin from "../pages/admin/BuyerProtectionAdmin"
+const AdminBingIndexer = lazyWithRetry(() => import("../pages/admin/AdminBingIndexer"))
+const AdminArabicConversion = lazyWithRetry(() => import("../pages/admin/AdminArabicConversion"))
+const AdminCountryManager = lazyWithRetry(() => import("../pages/admin/AdminCountryManager"))
+const AdminSettings = lazyWithRetry(() => import("../pages/admin/AdminSettings"))
+const AdminThemeSettings = lazyWithRetry(() => import("../pages/admin/AdminThemeSettings"))
+const AdminSizes = lazyWithRetry(() => import("../pages/admin/AdminSizes"))
+const AdminSubCategories = lazyWithRetry(() => import("../pages/admin/AdminSubCategories"))
+const AdminSubCategories2 = lazyWithRetry(() => import("../pages/admin/AdminSubCategories2"))
+const AdminSubCategories3 = lazyWithRetry(() => import("../pages/admin/AdminSubCategories3"))
+const AdminSubCategories4 = lazyWithRetry(() => import("../pages/admin/AdminSubCategories4"))
+const AdminTax = lazyWithRetry(() => import("../pages/admin/AdminTax"))
+const AdminUnits = lazyWithRetry(() => import("../pages/admin/AdminUnits"))
+const AdminUsers = lazyWithRetry(() => import("../pages/admin/AdminUsers"))
+const AdminVolumes = lazyWithRetry(() => import("../pages/admin/AdminVolumes"))
+const AdminWarranty = lazyWithRetry(() => import("../pages/admin/AdminWarranty"))
+const AllCoupons = lazyWithRetry(() => import("../pages/admin/AllCoupons"))
+const AppDiscountSettings = lazyWithRetry(() => import("../pages/admin/AppDiscountSettings"))
+const AdminLoyaltySettings = lazyWithRetry(() => import("../pages/admin/AdminLoyaltySettings"))
+const AdminLoyaltyTypes = lazyWithRetry(() => import("../pages/admin/AdminLoyaltyTypes"))
+const AdminLoyaltyRules = lazyWithRetry(() => import("../pages/admin/AdminLoyaltyRules"))
+const AdminLoyaltyCustomers = lazyWithRetry(() => import("../pages/admin/AdminLoyaltyCustomers"))
+const AdminReferralSettings = lazyWithRetry(() => import("../pages/admin/AdminReferralSettings"))
+const AdminReferralTypes = lazyWithRetry(() => import("../pages/admin/AdminReferralTypes"))
+const AdminReferrals = lazyWithRetry(() => import("../pages/admin/AdminReferrals"))
+const AdminPushNotifications = lazyWithRetry(() => import("../pages/admin/AdminPushNotifications"))
+const AppDiscountForm = lazyWithRetry(() => import("../pages/admin/AppDiscountForm"))
+const PopupSettings = lazyWithRetry(() => import("../pages/admin/PopupSettings"))
+const PopupForm = lazyWithRetry(() => import("../pages/admin/PopupForm"))
+const BlogBrands = lazyWithRetry(() => import("../pages/admin/BlogBrands"))
+const BlogCategories = lazyWithRetry(() => import("../pages/admin/BlogCategories"))
+const BlogDashboard = lazyWithRetry(() => import("../pages/admin/BlogDashboard"))
+const BlogRating = lazyWithRetry(() => import("../pages/admin/BlogRating"))
+const BlogTopics = lazyWithRetry(() => import("../pages/admin/BlogTopics"))
+const BuyerProtectionAdmin = lazyWithRetry(() => import("../pages/admin/BuyerProtectionAdmin"))
 const CriticalOrders = lazyWithRetry(() => import("../pages/admin/CriticalOrders"))
 const EditBlog = lazyWithRetry(() => import("../pages/admin/EditBlog"))
-import EditBlogBrand from "../pages/admin/EditBlogBrand"
-import EditBlogCategory from "../pages/admin/EditBlogCategory"
-import EditBlogTopic from "../pages/admin/EditBlogTopic"
-import EditCategory from "../pages/admin/EditCategory"
-import EditSubCategory from "../pages/admin/EditSubCategory"
-import ManageBlogComments from "../pages/admin/ManageBlogComments"
-import OfferPages from "../pages/admin/OfferPages"
-import OnlineOrders from "../pages/admin/OnlineOrders"
+const EditBlogBrand = lazyWithRetry(() => import("../pages/admin/EditBlogBrand"))
+const EditBlogCategory = lazyWithRetry(() => import("../pages/admin/EditBlogCategory"))
+const EditBlogTopic = lazyWithRetry(() => import("../pages/admin/EditBlogTopic"))
+const EditCategory = lazyWithRetry(() => import("../pages/admin/EditCategory"))
+const EditSubCategory = lazyWithRetry(() => import("../pages/admin/EditSubCategory"))
+const ManageBlogComments = lazyWithRetry(() => import("../pages/admin/ManageBlogComments"))
+const OfferPages = lazyWithRetry(() => import("../pages/admin/OfferPages"))
+const OnlineOrders = lazyWithRetry(() => import("../pages/admin/OnlineOrders"))
 const PriceAdjustment = lazyWithRetry(() => import("../pages/admin/PriceAdjustment"))
 const PriceAdjustmentReports = lazyWithRetry(() => import("../pages/admin/PriceAdjustmentReports"))
-import RecentQuotation from "../pages/admin/RecentQuotation"
+const RecentQuotation = lazyWithRetry(() => import("../pages/admin/RecentQuotation"))
 const Orders = lazyWithRetry(() => import("../pages/admin/Orders"))
 const WholesaleOrders = lazyWithRetry(() => import("../pages/admin/WholesaleOrders"))
-import Rejected from "../pages/admin/Rejected"
-import ResetCache from "../pages/admin/ResetCache"
-import AdminWhatsApp from "../pages/admin/AdminWhatsApp"
-import TrashCategories from "../pages/admin/TrashCategories"
-import TrashSubCategories from "../pages/admin/TrashSubCategories"
-import DeliveryHandlingFee from "../pages/admin/DeliveryHandlingFee"
-import ProductPaymentMethods from "../pages/admin/ProductPaymentMethods"
-import CountryPaymentMethods from "../pages/admin/CountryPaymentMethods"
+const Rejected = lazyWithRetry(() => import("../pages/admin/Rejected"))
+const ResetCache = lazyWithRetry(() => import("../pages/admin/ResetCache"))
+const AdminWhatsApp = lazyWithRetry(() => import("../pages/admin/AdminWhatsApp"))
+const TrashCategories = lazyWithRetry(() => import("../pages/admin/TrashCategories"))
+const TrashSubCategories = lazyWithRetry(() => import("../pages/admin/TrashSubCategories"))
+const DeliveryHandlingFee = lazyWithRetry(() => import("../pages/admin/DeliveryHandlingFee"))
+const ProductPaymentMethods = lazyWithRetry(() => import("../pages/admin/ProductPaymentMethods"))
+const CountryPaymentMethods = lazyWithRetry(() => import("../pages/admin/CountryPaymentMethods"))
 
 const AdminPortal = () => {
   return (

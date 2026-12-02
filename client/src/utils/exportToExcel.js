@@ -1,5 +1,5 @@
-// Lightweight Excel export using SheetJS (xlsx)
-import * as XLSX from 'xlsx';
+// Lightweight Excel export using SheetJS (xlsx) — dynamically loaded only when exporting.
+// import * as XLSX from 'xlsx';
 
 function toImageName(value) {
   const raw = String(value || '').trim();
@@ -82,8 +82,9 @@ function mapProductToRow(p) {
   };
 }
 
-export function exportProductsToExcel(products, filename = 'products.xlsx') {
+export async function exportProductsToExcel(products, filename = 'products.xlsx') {
   if (!Array.isArray(products) || products.length === 0) return;
+  const XLSX = await import('xlsx');
   const rows = products.map(mapProductToRow);
   const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();
@@ -91,10 +92,10 @@ export function exportProductsToExcel(products, filename = 'products.xlsx') {
   XLSX.writeFile(workbook, filename);
 }
 
-export function downloadSelectedProducts(products, selectedIds, filename) {
+export async function downloadSelectedProducts(products, selectedIds, filename) {
   const set = new Set(selectedIds || []);
   const filtered = Array.isArray(selectedIds) && selectedIds.length > 0
     ? (products || []).filter(p => set.has(p._id))
     : (products || []);
-  exportProductsToExcel(filtered, filename);
+  await exportProductsToExcel(filtered, filename);
 }

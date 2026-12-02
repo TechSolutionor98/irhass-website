@@ -201,8 +201,12 @@ app.get('/uploads/*', async (req, res, next) => {
     const quality = Math.min(100, Math.max(1, Number.parseInt(req.query.q, 10) || 72))
     const format = String(req.query.fmt || "").toLowerCase()
 
+    // Never alter vector SVGs or animated GIFs in Sharp
+    const lowerPath = req.path.toLowerCase()
+    if (lowerPath.endsWith(".svg") || lowerPath.endsWith(".gif")) return next()
+
     // Only optimize when a target dimension is requested OR a specific format is requested
-    const isJpgRequest = req.path.toLowerCase().endsWith('.jpg') || req.path.toLowerCase().endsWith('.jpeg')
+    const isJpgRequest = lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')
     if (!width && !height && !format && !isJpgRequest) return next()
 
     // req.path can be "/uploads//products/file.webp" - normalize and strip route prefix.
@@ -383,6 +387,11 @@ app.use(
     "/api/referrals/settings",
     "/api/delivery-charges",
     "/api/popup-settings",
+    "/api/redirects/check",
+    "/api/product-system-options",
+    "/api/seo-pages/public",
+    "/api/seo-pages/public-by-path",
+    "/api/static-page-translations/by-path",
   ],
   publicCache,
 )

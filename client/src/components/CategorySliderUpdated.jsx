@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { getFullImageUrl } from "../utils/imageUtils";
+import { getFullImageUrl, getOptimizedImageUrl } from "../utils/imageUtils";
 import axios from "axios";
 import config from "../config/config";
 import TranslatedText from "./TranslatedText";
@@ -506,7 +506,7 @@ const CategorySliderUpdated = ({ onCategoryClick }) => {
                         >
                           {item.image ? (
                             <img
-                              src={getFullImageUrl(item.image)}
+                              src={getOptimizedImageUrl(item.image, { width: 220, height: 220, quality: 75 }) || getFullImageUrl(item.image)}
                               alt={item.name}
                               width="176"
                               height="176"
@@ -532,7 +532,7 @@ const CategorySliderUpdated = ({ onCategoryClick }) => {
                         >
                           {item.image ? (
                             <img
-                              src={getFullImageUrl(item.image)}
+                              src={getOptimizedImageUrl(item.image, { width: 220, height: 220, quality: 75 }) || getFullImageUrl(item.image)}
                               alt={item.name}
                               width="176"
                               height="176"

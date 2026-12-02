@@ -3,6 +3,7 @@ import asyncHandler from "express-async-handler"
 import { protect, admin } from "../middleware/authMiddleware.js"
 import { checkPermission, logActivity } from "../middleware/permissionMiddleware.js"
 import { requireSeoUnlock } from "../middleware/seoUnlockMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 import SeoPage from "../models/seoPageModel.js"
 import Product from "../models/productModel.js"
 import Category from "../models/categoryModel.js"
@@ -536,6 +537,7 @@ const buildSeo = (base, override, definition) => {
 // @access  Public
 router.get(
   "/public/:pageKey",
+  cacheMiddleware("settings", { ttl: 300, keyPrefix: "seo-public" }),
   asyncHandler(async (req, res) => {
     await ensureStaticPages()
 
@@ -566,6 +568,7 @@ router.get(
 // @access  Public
 router.get(
   "/public-by-path",
+  cacheMiddleware("settings", { ttl: 300, keyPrefix: "seo-public-by-path" }),
   asyncHandler(async (req, res) => {
     await ensureStaticPages()
 

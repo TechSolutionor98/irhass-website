@@ -105,6 +105,11 @@ export const getOptimizedImageUrl = (imageUrl, { width, height, quality = "auto"
   const fullUrl = getFullImageUrl(imageUrl)
   if (!fullUrl) return ""
 
+  // Never rasterize/re-encode vector SVGs or animated GIFs
+  if (/\.(svg|gif)(\?|$)/i.test(fullUrl)) {
+    return fullUrl
+  }
+
   if (isCloudinaryUrl(fullUrl)) {
     const transforms = ["f_auto", `q_${quality}`]
     if (width) transforms.push(`w_${width}`)

@@ -947,7 +947,7 @@ router.get("/admin", protect, admin, async (req, res) => {
 
     // Pagination
     const skip = (page - 1) * limit
-    productsQuery = productsQuery.skip(skip).limit(Number.parseInt(limit))
+    productsQuery = productsQuery.skip(skip).limit(Number.parseInt(limit)).lean()
 
     const products = await productsQuery
     res.json({ products, totalCount })
@@ -1693,6 +1693,7 @@ router.post(
       .populate("manufacturer", "name optionType")
       .populate("soldBy", "name optionType")
       .populate("parentCategory", "name slug")
+      .lean()
 
     res.json(products)
   }),

@@ -11,6 +11,7 @@ import Category from "../models/categoryModel.js"
 import SubCategory from "../models/subCategoryModel.js"
 import { protect, admin } from "../middleware/authMiddleware.js"
 import { checkPermission, logActivity } from "../middleware/permissionMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 import {
   getLoyaltySettings,
   getCategoryRuleMap,
@@ -43,6 +44,7 @@ const toNumber = (value, fallback = 0) => {
 // @access  Public
 router.get(
   "/settings",
+  cacheMiddleware("settings", { ttl: 180, keyPrefix: "loyalty-settings" }),
   asyncHandler(async (req, res) => {
     const settings = await getLoyaltySettings()
 

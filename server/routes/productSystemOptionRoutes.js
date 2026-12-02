@@ -2,6 +2,7 @@ import express from "express"
 import asyncHandler from "express-async-handler"
 import ProductSystemOption from "../models/productSystemOptionModel.js"
 import { protect, admin } from "../middleware/authMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 
 const router = express.Router()
 
@@ -45,9 +46,10 @@ router.get(
 // @access  Public
 router.get(
   "/:type",
+  cacheMiddleware("settings", { ttl: 300, keyPrefix: "product-system-options" }),
   asyncHandler(async (req, res) => {
     const optionType = validateTypeOrThrow(req, res)
-    const options = await ProductSystemOption.find({ optionType, isActive: true }).sort({ name: 1 })
+    const options = await ProductSystemOption.find({ optionType, isActive: true }).sort({ name: 1 }).lean()
     res.json(options)
   }),
 )

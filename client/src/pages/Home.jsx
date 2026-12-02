@@ -78,20 +78,20 @@ const MobileReservedSkeleton = ({ height = MOBILE_RESERVED_HEIGHTS.deferredSecti
   <div className={`md:hidden mx-3 rounded-2xl ${className}`} style={{ height }} aria-hidden="true" />
 )
 
-const getHomeImageProps = (image, fallbackSrc = "", sizes = undefined) => ({
-  src: getFullImageUrl(image) || fallbackSrc,
+const getHomeImageProps = (image, fallbackSrc = "", sizes = undefined, { width = 760, quality = 78 } = {}) => ({
+  src: getOptimizedImageUrl(image, { width, quality }) || getFullImageUrl(image) || fallbackSrc,
   srcSet: undefined,
   sizes,
 })
 
 const getMobileHeroCardImageProps = (image, fallbackSrc = "") =>
-  getHomeImageProps(image, fallbackSrc, "(max-width: 767px) calc(50vw - 1rem), 260px")
+  getHomeImageProps(image, fallbackSrc, "(max-width: 767px) calc(50vw - 1rem), 260px", { width: 420, quality: 75 })
 
 const getMobileSingleBannerProps = (image, fallbackSrc = "") =>
   getHomeImageProps(image, fallbackSrc, "(max-width: 767px) calc(100vw - 1.5rem), 360px")
 
 const getCategoryBannerProps = (image, fallbackSrc = "") =>
-  getHomeImageProps(image, fallbackSrc, "(max-width: 1023px) calc(100vw - 1.5rem), 1311px")
+  getHomeImageProps(image, fallbackSrc, "(max-width: 1023px) calc(100vw - 1.5rem), 1311px", { width: 1320, quality: 80 })
 
 const MobileDeferredContentPlaceholder = () => (
   <div className="md:hidden space-y-4 mt-4">

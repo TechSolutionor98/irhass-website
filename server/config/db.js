@@ -1,8 +1,15 @@
 import mongoose from "mongoose"
 
+const DB_POOL_OPTIONS = {
+  maxPoolSize: 25,
+  minPoolSize: 4,
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000,
+}
+
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI)
+    const conn = await mongoose.connect(process.env.MONGO_URI, DB_POOL_OPTIONS)
     console.log(`MongoDB Connected: ${conn.connection.host}`)
   } catch (error) {
     console.error(`Error: ${error.message}`)

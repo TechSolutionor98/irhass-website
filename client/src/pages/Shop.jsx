@@ -14,7 +14,7 @@ import productCache, { scoreSearchRelevance } from "../services/productCache"
 import { getCategoryTreeCached } from "../services/categoryTreeCache"
 import { generateShopURL, parseShopURL, createSlug } from "../utils/urlUtils"
 import { createMetaDescription, generateSEOTitle } from "../utils/seoHelpers"
-import { getFullImageUrl } from "../utils/imageUtils"
+import { getFullImageUrl, getOptimizedImageUrl } from "../utils/imageUtils"
 import TranslatedText from "../components/TranslatedText"
 import { preloadTranslations } from "../LanguageModel/translationService"
 import PromoPopup from "../components/PromoPopup"
@@ -1389,7 +1389,7 @@ const Shop = () => {
       const catObj = categories.find((cat) => cat._id === selectedCategory)
       if (!catObj) return
 
-      const { data } = await axios.get(`${API_BASE_URL}/api/subcategories?category=${catObj._id}`)
+      const { data } = await axios.get(`${API_BASE_URL}/api/subcategories?category=${catObj._id}&lite=1`)
 
       const validSubCategories = data.filter((subCat) => {
         const isValid =
@@ -3765,7 +3765,7 @@ const Shop = () => {
                               <>
                                 <div className="h-20 flex items-center justify-center">
                                   <img
-                                    src={getFullImageUrl(child.image)}
+                                    src={getOptimizedImageUrl(child.image, { width: 200, height: 200, quality: 75 }) || getFullImageUrl(child.image)}
                                     alt={child.name || "Subcategory"}
                                     className="max-h-full max-w-full bg-cover"
                                     loading="lazy"
@@ -3875,7 +3875,7 @@ const Shop = () => {
                             <>
                               <div className="h-24 flex items-center justify-center">
                                 <img
-                                  src={getFullImageUrl(brand.logo)}
+                                  src={getOptimizedImageUrl(brand.logo, { width: 200, height: 200, quality: 75 }) || getFullImageUrl(brand.logo)}
                                   alt={brand.name || "Brand"}
                                   className="max-h-full max-w-full bg-cover"
                                   loading="lazy"

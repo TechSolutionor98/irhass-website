@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom'
 import axios from 'axios'
 import config from '../config/config'
 
+const NON_REDIRECT_CACHE = new Set()
+
 const RedirectHandler = () => {
   const location = useLocation()
   const [checked, setChecked] = useState(false)
@@ -18,9 +20,14 @@ const RedirectHandler = () => {
         return
       }
 
+      const normalizedPath = (location.pathname || "/").toLowerCase()
+      if (NON_REDIRECT_CACHE.has(normalizedPath)) {
+        setChecked(true)
+        return
+      }
+
       try {
         const currentPath = location.pathname
-        console.log('🔍 Checking redirect for path:', currentPath)
         
         // Fetch active redirects from backend
         const response = await axios.get(`${config.API_URL}/api/redirects/check`, {
@@ -29,7 +36,6 @@ const RedirectHandler = () => {
 
         if (response.data && response.data.found && response.data.redirectTo) {
           const { redirectTo, redirectType } = response.data
-          console.log('✅ Redirect found! Redirecting to:', redirectTo)
           
           // Check if redirectTo is external URL
           if (redirectTo.startsWith('http://') || redirectTo.startsWith('https://')) {
@@ -48,11 +54,11 @@ const RedirectHandler = () => {
             }
           }
         } else {
+          NON_REDIRECT_CACHE.add(normalizedPath)
           setChecked(true)
         }
       } catch (error) {
         // No redirect found - allow page to load normally
-        console.debug('❌ No redirect found for:', location.pathname)
         setChecked(true)
       }
     }

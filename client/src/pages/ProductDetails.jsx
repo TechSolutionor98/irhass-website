@@ -930,8 +930,8 @@ const ProductDetails = () => {
       const { data } = await axios.get(`${config.API_URL}/api/products?category=${product.category._id}&limit=12`)
       let filtered = data.filter((p) => p._id !== product._id)
       if (filtered.length === 0) { 
-        // If no related products, fetch all products and pick random ones (excluding current)
-        const allRes = await axios.get(`${config.API_URL}/api/products`)
+        // If no related products, fetch a bounded set of products and pick random ones (excluding current)
+        const allRes = await axios.get(`${config.API_URL}/api/products?limit=12`)
         filtered = allRes.data.filter((p) => p._id !== product._id)
       }
 

@@ -17,13 +17,22 @@ const PENDING_CODE_KEY = "pending-referral-code"
 // whether "Refer & Earn" should show -- without it the button was absent on first paint and
 // then popped in once the fetch returned, shifting the whole header.
 const SETTINGS_CACHE_KEY = "referral-settings-cache"
+const SETTINGS_CACHE_TTL_MS = 3 * 60 * 1000
 
-const readCachedSettings = () => {
+const readCachedReferralEntry = () => {
   try {
     const raw = localStorage.getItem(SETTINGS_CACHE_KEY)
     if (raw) return JSON.parse(raw)
   } catch {
     /* storage unavailable */
+  }
+  return null
+}
+
+const readCachedSettings = () => {
+  const entry = readCachedReferralEntry()
+  if (entry && typeof entry === "object") {
+    return entry.data || entry
   }
   // No cached value yet (first ever visit): assume the programme is on so the header renders
   // complete on first paint and "Refer & Earn" does not flash in. The settings fetch corrects
@@ -33,7 +42,7 @@ const readCachedSettings = () => {
 
 const cacheSettings = (settings) => {
   try {
-    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings))
+    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify({ data: settings, savedAt: Date.now() }))
   } catch {
     /* storage unavailable */
   }
@@ -83,8 +92,17 @@ export const ReferralProvider = ({ children }) => {
   const [selectedRewardId, setSelectedRewardId] = useState(null)
   const [referralDiscount, setReferralDiscount] = useState(0)
 
-  // Programme configuration is public and changes rarely, so it is fetched once per load.
-  const fetchSettings = useCallback(async () => {
+  const isInternalRoute = () =>
+    typeof window !== "undefined" &&
+    /^\/(admin|superadmin|irhaasadmin|irhaassuperadmin)(\/|$)/i.test(window.location.pathname || "")
+
+  // Programme configuration is public and changes rarely, so it is cached briefly across reloads.
+  const fetchSettings = useCallback(async ({ force = false } = {}) => {
+    if (isInternalRoute()) return
+    const cached = readCachedReferralEntry()
+    if (!force && cached?.savedAt && Date.now() - cached.savedAt < SETTINGS_CACHE_TTL_MS) {
+      return
+    }
     try {
       const { data } = await axios.get(`${config.API_URL}/api/referrals/settings`)
       const next = data?.settings || { isEnabled: false }

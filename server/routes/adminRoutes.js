@@ -1024,6 +1024,7 @@ import { syncOrderLoyaltyForStatus } from "../utils/loyalty.js"
 import { syncOrderReferralForStatus } from "../utils/referral.js"
 import { ensureCustomerAccount } from "../utils/customerAccounts.js"
 import config from "../config/config.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 
 const router = express.Router()
 const ORDER_DOCUMENT_QUERY = {
@@ -1043,6 +1044,49 @@ const WHOLESALE_ONLY_FILTER = { sourceQuotationId: { $ne: null } }
 // Neutralises the characters that would otherwise be read as regex syntax, so a value
 // taken from a form is compared as the literal text it is.
 const escapeRegex = (value = "") => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+const hydrateLeanOrderTotals = (doc) => {
+  if (
+    !doc ||
+    (doc.itemsPrice > 0 && doc.totalPrice > 0) ||
+    !Array.isArray(doc.orderItems) ||
+    doc.orderItems.length === 0
+  ) {
+    return doc
+  }
+
+  let computedItemsPrice = 0
+  for (const item of doc.orderItems) {
+    computedItemsPrice += (Number(item.price) || 0) * (Number(item.quantity) || 1)
+  }
+
+  if (!doc.itemsPrice || doc.itemsPrice <= 0) {
+    doc.itemsPrice = computedItemsPrice
+  }
+
+  if (!doc.totalPrice || doc.totalPrice <= 0) {
+    const shipping = Number(doc.shippingPrice) || 0
+    const tax = Number(doc.taxPrice) || 0
+    const discount = Number(doc.discountAmount) || 0
+    const codFee = Number(doc.codFee) || 0
+    const codShipping = Number(doc.codShippingFee) || 0
+
+    const paymentChargesTotal = Array.isArray(doc.paymentCharges)
+      ? doc.paymentCharges.reduce((sum, charge) => sum + (Number(charge.amount) || 0), 0)
+      : 0
+
+    let computedTotal = computedItemsPrice + shipping + tax - discount
+    if (paymentChargesTotal > 0) {
+      computedTotal += paymentChargesTotal
+    } else {
+      computedTotal += codFee + codShipping
+    }
+
+    doc.totalPrice = Math.max(0, computedTotal)
+  }
+
+  return doc
+}
 
 // @desc    Auth admin & get token
 // @route   POST /api/admin/login
@@ -1120,63 +1164,81 @@ router.get(
   "/stats",
   protect,
   admin,
+  cacheMiddleware("adminStats", { ttl: 20, keyPrefix: "dashboard-stats" }),
   asyncHandler(async (req, res) => {
-    // Revenue is summed in the database. This used to Order.find() every order and
-    // reduce() in Node, which pulled the whole collection into memory on each
-    // dashboard load -- fine at ten orders, not at ten thousand.
     const now = new Date()
     const d30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
     const d60 = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
 
-    // Cancelled, returned and deleted orders are counted in totals but never in
-    // revenue -- that money was not earned.
-    const EARNED = { ...ORDER_DOCUMENT_QUERY, status: { $nin: ["Cancelled", "Returned", "Deleted"] } }
-    // Anything not yet handed to the courier is still the admin's to action.
+    const NON_EARNED_STATUSES = ["Cancelled", "Returned", "Deleted"]
     const OPEN_STATUSES = ["New", "Processing", "Confirmed", "Ready for Shipment", "On Hold"]
 
-    const sumRevenue = async (match) => {
-      const [row] = await Order.aggregate([{ $match: match }, { $group: { _id: null, total: { $sum: "$totalPrice" } } }])
-      return row?.total || 0
-    }
-
-    const [
-      totalOrders, totalProducts, totalUsers,
-      totalRevenue, revenue30d, revenuePrev30d,
-      orders30d, ordersPrev30d, newUsers30d,
-      pendingOrders, outOfStock, lowStock,
-    ] = await Promise.all([
-      Order.countDocuments(ORDER_DOCUMENT_QUERY),
-      Product.countDocuments(),
-      User.countDocuments({ isAdmin: false }),
-      sumRevenue(EARNED),
-      sumRevenue({ ...EARNED, createdAt: { $gte: d30 } }),
-      sumRevenue({ ...EARNED, createdAt: { $gte: d60, $lt: d30 } }),
-      Order.countDocuments({ ...ORDER_DOCUMENT_QUERY, createdAt: { $gte: d30 } }),
-      Order.countDocuments({ ...ORDER_DOCUMENT_QUERY, createdAt: { $gte: d60, $lt: d30 } }),
-      User.countDocuments({ isAdmin: false, createdAt: { $gte: d30 } }),
-      Order.countDocuments({ ...ORDER_DOCUMENT_QUERY, status: { $in: OPEN_STATUSES } }),
-      Product.countDocuments({ isActive: true, countInStock: { $lte: 0 } }),
-      // "Low" is per-product: each one carries its own lowStockWarning threshold.
-      Product.countDocuments({
-        isActive: true,
-        countInStock: { $gt: 0 },
-        $expr: { $lte: ["$countInStock", { $ifNull: ["$lowStockWarning", 5] }] },
-      }),
+    const [[orderFacet], [productFacet], totalProducts, [userFacet]] = await Promise.all([
+      Order.aggregate([
+        { $match: ORDER_DOCUMENT_QUERY },
+        {
+          $facet: {
+            totalOrders: [{ $count: "count" }],
+            orders30d: [{ $match: { createdAt: { $gte: d30 } } }, { $count: "count" }],
+            ordersPrev30d: [{ $match: { createdAt: { $gte: d60, $lt: d30 } } }, { $count: "count" }],
+            pendingOrders: [{ $match: { status: { $in: OPEN_STATUSES } } }, { $count: "count" }],
+            totalRevenue: [
+              { $match: { status: { $nin: NON_EARNED_STATUSES } } },
+              { $group: { _id: null, total: { $sum: "$totalPrice" } } },
+            ],
+            revenue30d: [
+              { $match: { status: { $nin: NON_EARNED_STATUSES }, createdAt: { $gte: d30 } } },
+              { $group: { _id: null, total: { $sum: "$totalPrice" } } },
+            ],
+            revenuePrev30d: [
+              { $match: { status: { $nin: NON_EARNED_STATUSES }, createdAt: { $gte: d60, $lt: d30 } } },
+              { $group: { _id: null, total: { $sum: "$totalPrice" } } },
+            ],
+          },
+        },
+      ]),
+      Product.aggregate([
+        { $match: { isActive: true } },
+        {
+          $facet: {
+            outOfStock: [{ $match: { countInStock: { $lte: 0 } } }, { $count: "count" }],
+            lowStock: [
+              {
+                $match: {
+                  countInStock: { $gt: 0 },
+                  $expr: { $lte: ["$countInStock", { $ifNull: ["$lowStockWarning", 5] }] },
+                },
+              },
+              { $count: "count" },
+            ],
+          },
+        },
+      ]),
+      Product.estimatedDocumentCount(),
+      User.aggregate([
+        { $match: { isAdmin: false } },
+        {
+          $facet: {
+            totalUsers: [{ $count: "count" }],
+            newUsers30d: [{ $match: { createdAt: { $gte: d30 } } }, { $count: "count" }],
+          },
+        },
+      ]),
     ])
 
     res.json({
-      totalOrders,
-      totalProducts,
-      totalUsers,
-      totalRevenue,
-      revenue30d,
-      revenuePrev30d,
-      orders30d,
-      ordersPrev30d,
-      newUsers30d,
-      pendingOrders,
-      outOfStock,
-      lowStock,
+      totalOrders: orderFacet?.totalOrders?.[0]?.count || 0,
+      totalProducts: totalProducts || 0,
+      totalUsers: userFacet?.totalUsers?.[0]?.count || 0,
+      totalRevenue: orderFacet?.totalRevenue?.[0]?.total || 0,
+      revenue30d: orderFacet?.revenue30d?.[0]?.total || 0,
+      revenuePrev30d: orderFacet?.revenuePrev30d?.[0]?.total || 0,
+      orders30d: orderFacet?.orders30d?.[0]?.count || 0,
+      ordersPrev30d: orderFacet?.ordersPrev30d?.[0]?.count || 0,
+      newUsers30d: userFacet?.newUsers30d?.[0]?.count || 0,
+      pendingOrders: orderFacet?.pendingOrders?.[0]?.count || 0,
+      outOfStock: productFacet?.outOfStock?.[0]?.count || 0,
+      lowStock: productFacet?.lowStock?.[0]?.count || 0,
     })
   }),
 )
@@ -1404,19 +1466,21 @@ router.get(
     const query = whereConditions.length === 1 ? whereConditions[0] : { $and: whereConditions }
 
     let ordersQuery = Order.find(query)
+      .select("-metaAttribution")
       .populate({ path: "user", select: "name email" })
       .populate({
         path: "orderItems.product",
         select: "name image sku price offerPrice oldPrice discount",
       })
       .sort({ createdAt: -1 }) // Sort latest orders first by creation time
+      .lean()
 
     // Keep backward compatibility: paginate only when page/limit is explicitly requested
     if (hasPagination) {
       ordersQuery = ordersQuery.limit(limit).skip((page - 1) * limit)
     }
 
-    const orders = await ordersQuery
+    const orders = (await ordersQuery).map(hydrateLeanOrderTotals)
 
     // Debug logging for delivered orders
     if (status === "Delivered") {
@@ -1443,14 +1507,18 @@ router.get(
   protect,
   admin,
   asyncHandler(async (req, res) => {
-    const orders = await Order.find({ ...ORDER_DOCUMENT_QUERY, status: { $ne: "Deleted" } })
-      .populate({ path: "user", select: "name email" })
-      .populate({
-        path: "orderItems.product",
-        select: "name image sku price offerPrice oldPrice discount",
-      })
-      .sort({ createdAt: -1 })
-      .limit(5)
+    const orders = (
+      await Order.find({ ...ORDER_DOCUMENT_QUERY, status: { $ne: "Deleted" } })
+        .select("-metaAttribution")
+        .populate({ path: "user", select: "name email" })
+        .populate({
+          path: "orderItems.product",
+          select: "name image sku price offerPrice oldPrice discount",
+        })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean()
+    ).map(hydrateLeanOrderTotals)
     res.json(orders)
   }),
 )

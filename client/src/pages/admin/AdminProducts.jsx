@@ -612,7 +612,7 @@ const AdminProducts = () => {
             showToast('No products found for selected IDs', 'warning')
             return
           }
-          exportProductsToExcel(selectedProducts, `${filenameBase}.xlsx`)
+          await exportProductsToExcel(selectedProducts, `${filenameBase}.xlsx`)
           showToast(`Exported ${selectedProducts.length} products successfully`, 'success')
         }
       } else if (scope === "page") {
@@ -620,7 +620,7 @@ const AdminProducts = () => {
           showToast('No products on current page to export', 'warning')
           return
         }
-        exportProductsToExcel(products, `${filenameBase}.xlsx`)
+        await exportProductsToExcel(products, `${filenameBase}.xlsx`)
         showToast(`Exported ${products.length} products from current page`, 'success')
       } else if (scope === "all") {
         // Fetch all with current filters ignoring pagination
@@ -630,7 +630,7 @@ const AdminProducts = () => {
           showToast('No products found for current filters', 'warning')
           return
         }
-        exportProductsToExcel(all, `${filenameBase}.xlsx`)
+        await exportProductsToExcel(all, `${filenameBase}.xlsx`)
         showToast(`Exported ${all.length} products successfully`, 'success')
       }
     } catch (error) {
@@ -669,7 +669,7 @@ const AdminProducts = () => {
       filterStatus && filterStatus !== 'all' ? `status-${String(filterStatus).replace(/\s+/g, "-")}` : null,
       searchTerm ? `search-${searchTerm.replace(/\s+/g, '-')}` : null,
     ].filter(Boolean).join('_') || 'products_current_filters'
-    exportProductsToExcel(all, `${fname}.xlsx`)
+    await exportProductsToExcel(all, `${fname}.xlsx`)
     showToast(`Exported ${all.length} products successfully`, 'success')
   }
 
@@ -681,12 +681,6 @@ const AdminProducts = () => {
         ? options.statusValue
         : filterStatus
       const queryParams = options.queryParams || buildAdminQueryParams(statusValue)
-      const normalizedStatus = resolveStockStatusFilter(statusValue)
-
-      if (normalizedStatus) {
-        const filteredProducts = await getStatusFilteredProductsForPagination(token, statusValue)
-        return filteredProducts.length
-      }
 
       const { data } = await axios.get(`${config.API_URL}/api/products/admin/count`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -760,30 +754,6 @@ const AdminProducts = () => {
       }
 
       const queryParams = buildAdminQueryParams(filterStatus)
-      const normalizedStatus = resolveStockStatusFilter(filterStatus)
-
-      if (normalizedStatus) {
-        const filteredProducts = await getStatusFilteredProductsForPagination(token, filterStatus)
-        if (requestId !== latestFetchRequestRef.current) return
-
-        const totalCount = filteredProducts.length
-        const computedPages = Math.max(1, Math.ceil(totalCount / PRODUCTS_PER_PAGE))
-        const safePage = Math.min(Math.max(1, page), computedPages)
-        const startIndex = (safePage - 1) * PRODUCTS_PER_PAGE
-        const pageProducts = filteredProducts.slice(startIndex, startIndex + PRODUCTS_PER_PAGE)
-
-        setProducts(pageProducts)
-        setCategoryProductCount(totalCount)
-        setTotalPages(computedPages)
-
-        if (safePage !== page) {
-          setPage(safePage)
-        }
-
-        if (requestId !== latestFetchRequestRef.current) return
-        setLoading(false)
-        return
-      }
 
       const { data } = await axios.get(`${config.API_URL}/api/products/admin`, {
         headers: {
@@ -853,7 +823,7 @@ const AdminProducts = () => {
 
   const fetchSubcategories = async () => {
     try {
-      const { data } = await axios.get(`${config.API_URL}/api/subcategories`)
+      const { data } = await axios.get(`${config.API_URL}/api/subcategories?lite=1`)
       // Filter out subcategories without valid category reference
       const validSubcategories = Array.isArray(data) ? data.filter(sub => sub && sub.category && sub.category._id) : []
       setSubcategories(validSubcategories)

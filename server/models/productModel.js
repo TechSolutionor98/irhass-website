@@ -587,7 +587,13 @@ productSchema.index({ isActive: 1, hideFromShop: 1, category: 1, createdAt: -1 }
 productSchema.index({ isActive: 1, hideFromShop: 1, subCategory2: 1, createdAt: -1 }, { background: true })
 productSchema.index({ isActive: 1, hideFromShop: 1, subCategory3: 1, createdAt: -1 }, { background: true })
 productSchema.index({ isActive: 1, hideFromShop: 1, subCategory4: 1, createdAt: -1 }, { background: true })
+productSchema.index({ isActive: 1, hideFromShop: 1, featured: 1, createdAt: -1 }, { background: true })
+productSchema.index({ isActive: 1, hideFromShop: 1, brand: 1, createdAt: -1 }, { background: true })
 productSchema.index({ isActive: 1, hideFromShop: 1, createdAt: -1 }, { background: true })
+productSchema.index({ isActive: 1, countInStock: 1 }, { background: true })
+productSchema.index({ slug: 1 }, { background: true })
+productSchema.index({ sku: 1 }, { background: true })
+productSchema.index({ createdAt: -1 }, { background: true })
 
 const Product = mongoose.model("Product", productSchema)
 

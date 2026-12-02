@@ -9,6 +9,7 @@ import ReferralType from "../models/referralTypeModel.js"
 import User from "../models/userModel.js"
 import { protect, admin } from "../middleware/authMiddleware.js"
 import { checkPermission, logActivity } from "../middleware/permissionMiddleware.js"
+import { cacheMiddleware } from "../middleware/cacheMiddleware.js"
 import {
   getReferralSettings,
   invalidateReferralCache,
@@ -42,6 +43,7 @@ const toNumber = (value, fallback = 0) => {
 // @access  Public
 router.get(
   "/settings",
+  cacheMiddleware("settings", { ttl: 180, keyPrefix: "referral-settings" }),
   asyncHandler(async (req, res) => {
     const settings = await getReferralSettings()
 
